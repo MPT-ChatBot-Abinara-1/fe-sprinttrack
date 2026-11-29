@@ -66,7 +66,10 @@ const initialTasks: Task[] = [
 export default function KanbanPage() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [selectedDivision, setSelectedDivision] = useState<Division | 'ALL'>('ALL');
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  // Yang disimpan hanya id-nya. Tugas yang dibuka selalu diambil dari "tasks",
+  // sehingga modal ikut berubah saat status/log berubah (dari web maupun socket).
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const selectedTask = tasks.find((t) => t.id === selectedTaskId) ?? null;
 
   // FR-07: Real-time update listener via WebSocket
   useEffect(() => {
@@ -133,20 +136,25 @@ export default function KanbanPage() {
             status={col.status}
             title={col.title}
             tasks={filteredTasks.filter((t) => t.status === col.status)}
-            onTaskClick={(task) => setSelectedTask(task)}
+            onTaskClick={(task) => setSelectedTaskId(task.id)}
           />
         ))}
       </div>
 
-      {/* Drawer / Modal Detail Tugas (FR-09, FR-10, FR-11) */}
+      {/* Modal Detail Tugas (FR-09, FR-10, FR-11) */}
       <TaskDetailModal
         task={selectedTask}
-        onClose={() => setSelectedTask(null)}
+        onClose={() => setSelectedTaskId(null)}
         onStatusChange={(taskId, newStatus) => {
+          // Kartu pindah kolom; modal tetap terbuka agar riwayat log langsung terlihat
           setTasks((prev) =>
             prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
           );
-          setSelectedTask(null);
+        }}
+        onLogAdded={(taskId, log) => {
+          setTasks((prev) =>
+            prev.map((t) => (t.id === taskId ? { ...t, logs: [log, ...(t.logs ?? [])] } : t))
+          );
         }}
       />
     </div>
