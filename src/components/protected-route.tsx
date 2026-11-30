@@ -14,18 +14,30 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const [isChecking, setIsChecking] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    const checkAuthentication = () => {
+      const token = localStorage.getItem('token');
 
-    if (!token) {
-      router.replace('/login');
-    } else {
-      setIsAuthenticated(true);
-    }
+      if (token) {
+        setIsAuthenticated(true);
+      } else {
+        router.replace('/login');
+      }
 
-    setIsChecking(false);
+      setIsChecking(false);
+    };
+
+    checkAuthentication();
   }, [router]);
 
-  if (isChecking || !isAuthenticated) {
+  if (isChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p className="text-gray-500">Memeriksa autentikasi...</p>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
     return null;
   }
 
