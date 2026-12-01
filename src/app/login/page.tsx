@@ -2,17 +2,35 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { fetcher } from '@/lib/api';
 
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO (Dev): Panggil endpoint POST /api/v1/auth/login dan simpan JWT token ke localStorage
-    alert(`[Template] Login diajukan untuk email: ${email}`);
-  };
 
+    try {
+      const response = await fetcher<{ token: string; user: unknown }>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+
+      if (!response.token || !response.user) {
+        throw new Error('Respons login tidak valid.');
+      }
+
+      localStorage.setItem('token', response.token);
+      localStorage.setItem('user', JSON.stringify(response.user));
+
+      router.push('/');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Login gagal.');
+    }
+  };
   return (
     <div className="min-h-[80vh] flex items-center justify-center p-4">
       <div className="bg-white p-8 rounded-xl border border-gray-200 shadow-sm w-full max-w-md space-y-6">
