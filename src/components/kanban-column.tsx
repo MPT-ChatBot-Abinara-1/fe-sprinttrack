@@ -43,7 +43,7 @@ export function KanbanColumn({ status, title, tasks, onTaskClick }: KanbanColumn
             <p className="text-sm font-medium text-gray-500">
               Belum ada tugas
             </p>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 mt-1">
               Tugas yang berada pada tahap {title} akan muncul di sini.
             </p>
           </div>
