@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -5,9 +6,7 @@ import { Task, TaskStatus, Division } from '@/types/sprinttrack';
 import { KanbanColumn } from '@/components/kanban-column';
 import { TaskDetailModal } from '@/components/task-detail-modal';
 import { getSocket } from '@/lib/socket';
-import { Filter } from 'lucide-react';
 
-// Starter mock data agar template langsung memiliki tampilan fungsional
 const initialTasks: Task[] = [
   {
     id: 'T-101',
@@ -67,8 +66,18 @@ export default function KanbanPage() {
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [selectedDivision, setSelectedDivision] = useState<Division | 'ALL'>('ALL');
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  // FR-07: Real-time update listener via WebSocket
+  // Simulasi loading awal
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsLoading(false);
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Real-time update listener via WebSocket
   useEffect(() => {
     const socket = getSocket();
 
@@ -86,7 +95,7 @@ export default function KanbanPage() {
     };
   }, []);
 
-  // FR-08: Filter papan Kanban per divisi
+  // Filter tugas berdasarkan divisi
   const filteredTasks = tasks.filter((task) =>
     selectedDivision === 'ALL' ? true : task.division === selectedDivision
   );
@@ -98,57 +107,95 @@ export default function KanbanPage() {
     { status: 'DONE', title: 'Done' },
   ];
 
+  const divisionTabs: { value: Division | 'ALL'; label: string }[] = [
+    { value: 'ALL', label: 'Semua Divisi' },
+    { value: 'MEKANIK', label: 'Mekanik' },
+    { value: 'ELEKTRIK', label: 'Elektrik' },
+    { value: 'PEMROGRAMAN', label: 'Pemrograman' },
+  ];
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      {/* Header Dashboard & Filter Divisi (FR-08) */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Papan Kanban Sprint 1</h1>
-          <p className="text-xs text-gray-500 mt-1">
-            Pantau dan perbarui status tugas teknis Tim Robotik Abinara secara real-time.
-          </p>
+      {isLoading ? (
+        // Skeleton loading
+        <div className="flex gap-4 overflow-x-auto animate-pulse pb-4">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div
+              key={index}
+              className="bg-gray-100 rounded-xl border border-gray-200 p-4 min-h-[500px] min-w-[280px] flex-1"
+            >
+              <div className="h-5 w-1/2 bg-gray-300 rounded mb-6"></div>
+              <div className="space-y-4">
+                <div className="h-24 bg-gray-200 rounded-lg"></div>
+                <div className="h-24 bg-gray-200 rounded-lg"></div>
+                <div className="h-24 bg-gray-200 rounded-lg"></div>
+              </div>
+            </div>
+          ))}
         </div>
+      ) : (
+        <>
+          {/* Header Dashboard */}
+          <div className="space-y-4">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
+                Papan Kanban Sprint 1
+              </h1>
+              <p className="text-sm text-gray-500 mt-1">
+                Tim Robotik Abinara-1
+              </p>
+              <p className="text-xs text-gray-500 mt-1">
+                Periode Sprint: 18–25 November 2026
+              </p>
+            </div>
 
-        <div className="flex items-center space-x-2">
-          <Filter className="w-4 h-4 text-gray-500" />
-          <span className="text-xs font-semibold text-gray-600">Filter Divisi:</span>
-          <select
-            value={selectedDivision}
-            onChange={(e) => setSelectedDivision(e.target.value as Division | 'ALL')}
-            className="text-xs font-medium border border-gray-300 rounded-lg px-3 py-1.5 bg-white text-gray-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="ALL">Semua Divisi</option>
-            <option value="MEKANIK">Mekanik</option>
-            <option value="ELEKTRIK">Elektrik</option>
-            <option value="PEMROGRAMAN">Pemrograman</option>
-          </select>
-        </div>
-      </div>
+            {/* Filter Divisi */}
+            <div className="flex flex-wrap gap-2">
+              {divisionTabs.map((tab) => (
+                <button
+                  key={tab.value}
+                  onClick={() => setSelectedDivision(tab.value)}
+                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    selectedDivision === tab.value
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-100'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-      {/* Grid 4 Kolom Kanban (FR-06) */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {columns.map((col) => (
-          <KanbanColumn
-            key={col.status}
-            status={col.status}
-            title={col.title}
-            tasks={filteredTasks.filter((t) => t.status === col.status)}
-            onTaskClick={(task) => setSelectedTask(task)}
+          {/* Grid Kanban: horizontal scroll pada layar kecil */}
+          <div className="overflow-x-auto pb-4">
+            <div className="flex gap-4 min-w-max lg:min-w-0 lg:grid lg:grid-cols-4">
+              {columns.map((col) => (
+                <div key={col.status} className="w-[280px] lg:w-auto">
+                  <KanbanColumn
+                    status={col.status}
+                    title={col.title}
+                    tasks={filteredTasks.filter((t) => t.status === col.status)}
+                    onTaskClick={(task) => setSelectedTask(task)}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Modal Detail Tugas */}
+          <TaskDetailModal
+            task={selectedTask}
+            onClose={() => setSelectedTask(null)}
+            onStatusChange={(taskId, newStatus) => {
+              setTasks((prev) =>
+                prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
+              );
+              setSelectedTask(null);
+            }}
           />
-        ))}
-      </div>
-
-      {/* Drawer / Modal Detail Tugas (FR-09, FR-10, FR-11) */}
-      <TaskDetailModal
-        task={selectedTask}
-        onClose={() => setSelectedTask(null)}
-        onStatusChange={(taskId, newStatus) => {
-          setTasks((prev) =>
-            prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
-          );
-          setSelectedTask(null);
-        }}
-      />
+        </>
+      )}
     </div>
   );
 }
