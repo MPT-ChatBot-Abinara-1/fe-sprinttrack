@@ -6,6 +6,7 @@ import { Task, TaskStatus, Division } from '@/types/sprinttrack';
 import { KanbanColumn } from '@/components/kanban-column';
 import { TaskDetailModal } from '@/components/task-detail-modal';
 import { getSocket } from '@/lib/socket';
+import { fetcher } from '@/lib/api';
 
 const initialTasks: Task[] = [
   {
@@ -63,35 +64,93 @@ const initialTasks: Task[] = [
 ];
 
 export default function KanbanPage() {
-  const [tasks, setTasks] = useState<Task[]>(initialTasks);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedDivision, setSelectedDivision] = useState<Division | 'ALL'>('ALL');
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [recentlyUpdatedTaskIds, setRecentlyUpdatedTaskIds] = useState<string[]>([]);
+  const [isSocketConnected, setIsSocketConnected] = useState(false);
 
-  // Simulasi loading awal
+  // Mengambil data tugas dari Backend
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setIsLoading(false);
-    }, 800);
+    const fetchTasks = async () => {
+      try {
+        const response = await fetcher<{ data: Task[] }>('/tasks');
+        setTasks(response.data);
+      } catch (error) {
+        console.warn('Gagal mengambil data tugas:', error);
+        setTasks(initialTasks);
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
-    return () => clearTimeout(timer);
+    fetchTasks();
   }, []);
 
   // Real-time update listener via WebSocket
   useEffect(() => {
     const socket = getSocket();
+    const highlightTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
-    socket.on('task:updated', (updatedTask: Partial<Task> & { taskId?: string; id?: string }) => {
+    setIsSocketConnected(socket.connected);
+
+    const handleConnect = () => {
+      setIsSocketConnected(true);
+    };
+
+    const handleDisconnect = () => {
+      setIsSocketConnected(false);
+    };
+
+    const handleTaskUpdated = (
+      updatedTask: Partial<Task> & { taskId?: string; id?: string }
+    ) => {
       const targetId = updatedTask.taskId || updatedTask.id;
       if (!targetId) return;
 
+      const { taskId, id, ...taskUpdates } = updatedTask;
+
       setTasks((prev) =>
-        prev.map((t) => (t.id === targetId ? { ...t, ...updatedTask } as Task : t))
+        prev.map((task) =>
+          task.id === targetId
+            ? {
+                ...task,
+                ...taskUpdates,
+                updatedAt: taskUpdates.updatedAt || new Date().toISOString(),
+              }
+            : task
+        )
       );
-    });
+
+      setRecentlyUpdatedTaskIds((prev) =>
+        prev.includes(targetId) ? prev : [...prev, targetId]
+      );
+
+      const previousTimer = highlightTimers.get(targetId);
+      if (previousTimer) clearTimeout(previousTimer);
+
+      const timer = setTimeout(() => {
+        setRecentlyUpdatedTaskIds((prev) =>
+          prev.filter((id) => id !== targetId)
+        );
+        highlightTimers.delete(targetId);
+      }, 2500);
+
+      highlightTimers.set(targetId, timer);
+    };
+
+    socket.on('connect', handleConnect);
+    socket.on('disconnect', handleDisconnect);
+    socket.on('task:updated', handleTaskUpdated);
 
     return () => {
-      socket.off('task:updated');
+      socket.off('connect', handleConnect);
+      socket.off('disconnect', handleDisconnect);
+      socket.off('task:updated', handleTaskUpdated);
+
+      highlightTimers.forEach((timer) => clearTimeout(timer));
+      highlightTimers.clear();
     };
   }, []);
 
@@ -116,6 +175,13 @@ export default function KanbanPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      {!isSocketConnected && (
+        <div className="flex items-center gap-2 px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+          <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+          Menghubungkan kembali ke server realtime...
+        </div>
+      )}
+
       {isLoading ? (
         // Skeleton loading
         <div className="flex gap-4 overflow-x-auto animate-pulse pb-4">
@@ -167,7 +233,7 @@ export default function KanbanPage() {
             </div>
           </div>
 
-          {/* Grid Kanban: horizontal scroll pada layar kecil */}
+          {/* Grid Kanban */}
           <div className="overflow-x-auto pb-4">
             <div className="flex gap-4 min-w-max lg:min-w-0 lg:grid lg:grid-cols-4">
               {columns.map((col) => (
@@ -177,6 +243,7 @@ export default function KanbanPage() {
                     title={col.title}
                     tasks={filteredTasks.filter((t) => t.status === col.status)}
                     onTaskClick={(task) => setSelectedTask(task)}
+                    recentlyUpdatedTaskIds={recentlyUpdatedTaskIds}
                   />
                 </div>
               ))}

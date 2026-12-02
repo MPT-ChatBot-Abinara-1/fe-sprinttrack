@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Task, TaskStatus } from '@/types/sprinttrack';
 import { formatDeadline } from '@/lib/utils';
+import { fetcher } from '@/lib/api';
 import { X, Send, CheckCircle, AlertTriangle } from 'lucide-react';
 
 interface TaskDetailModalProps {
@@ -18,10 +19,22 @@ export function TaskDetailModal({ task, onClose, onStatusChange }: TaskDetailMod
 
   if (!task) return null;
 
-  const handleUpdateStatus = (status: TaskStatus) => {
-    // TODO (Dev): Panggil endpoint PATCH /api/v1/tasks/:id/status
+  const handleUpdateStatus = async (status: TaskStatus) => {
+  try {
+    await fetcher(`/tasks/${task.id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+
     onStatusChange?.(task.id, status);
-  };
+  } catch (error) {
+    alert(
+      error instanceof Error
+        ? error.message
+        : 'Gagal memperbarui status tugas.'
+    );
+  }
+};
 
   const handleAddLog = (e: React.FormEvent) => {
     e.preventDefault();
