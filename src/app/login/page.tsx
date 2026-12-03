@@ -14,17 +14,24 @@ export default function LoginPage() {
     e.preventDefault();
 
     try {
-      const response = await fetcher<{ token: string; user: unknown }>('/auth/login', {
+      const response = await fetcher<{
+        token?: string;
+        user?: unknown;
+        data?: { token?: string; user?: unknown };
+      }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
 
-      if (!response.token || !response.user) {
+      const token = response.data?.token ?? response.token;
+      const user = response.data?.user ?? response.user;
+
+      if (!token || !user) {
         throw new Error('Respons login tidak valid.');
       }
 
-      localStorage.setItem('token', response.token);
-      localStorage.setItem('user', JSON.stringify(response.user));
+      localStorage.setItem('token', token);
+      localStorage.setItem('user', JSON.stringify(user));
 
       router.push('/');
     } catch (error) {
