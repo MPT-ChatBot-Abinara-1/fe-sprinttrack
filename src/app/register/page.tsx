@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { UserRole, Division } from '@/types/sprinttrack';
+import { fetcher } from '@/lib/api';
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -14,10 +15,19 @@ export default function RegisterPage() {
     division: 'MEKANIK' as Division,
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // TODO (Dev): Panggil endpoint POST /api/v1/auth/register
-    alert(`[Template] Pendaftaran akun diajukan untuk: ${formData.name}`);
+
+    try {
+      await fetcher('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify(formData),
+      });
+
+      alert('Pendaftaran berhasil! Silakan masuk.');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Pendaftaran gagal.');
+    }
   };
 
   return (
@@ -36,7 +46,7 @@ export default function RegisterPage() {
             <input
               type="text"
               required
-              placeholder="Fauzan Firdaus"
+              placeholder="Masukkan nama lengkap"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -57,7 +67,7 @@ export default function RegisterPage() {
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 mb-1">
-              Nomor WhatsApp Aktif (FR-02)
+              Nomor WhatsApp Aktif
             </label>
             <input
               type="tel"

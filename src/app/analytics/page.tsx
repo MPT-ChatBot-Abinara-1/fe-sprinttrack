@@ -14,6 +14,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { Download, CheckCircle, AlertTriangle } from 'lucide-react';
+import { ProtectedRoute } from '@/components/protected-route';
 import { fetcher } from '@/lib/api';
 import type { Division } from '@/types/sprinttrack';
 
@@ -180,7 +181,17 @@ function BurndownTooltip({
 }
 
 /* ---------- Halaman ---------- */
+// Dibungkus ProtectedRoute (dari main): tanpa token, pengguna dialihkan ke /login.
+// Isi halaman dipisah ke AnalyticsContent supaya baru aktif (mengambil data) setelah lolos pengecekan.
 export default function AnalyticsPage() {
+  return (
+    <ProtectedRoute>
+      <AnalyticsContent />
+    </ProtectedRoute>
+  );
+}
+
+function AnalyticsContent() {
   const [sprints, setSprints] = useState<ActiveSprint[]>([]);
   const [selectedSprintId, setSelectedSprintId] = useState('');
   const [burndownData, setBurndownData] = useState<BurndownApiPoint[]>([]);
