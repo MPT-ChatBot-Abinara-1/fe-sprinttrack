@@ -1,8 +1,9 @@
+
 'use client';
 
 import { Task } from '@/types/sprinttrack';
 import { formatDeadline } from '@/lib/utils';
-import { Clock, User } from 'lucide-react';
+import { Clock, User, AlertCircle } from 'lucide-react';
 
 interface TaskCardProps {
   task: Task;
@@ -23,6 +24,8 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
     CRITICAL: 'text-red-600 font-bold',
   };
 
+  const needsRevision = task.reviewDecision === 'REJECTED';
+
   return (
     <div
       onClick={() => onClick(task)}
@@ -36,18 +39,37 @@ export function TaskCard({ task, onClick }: TaskCardProps) {
         >
           {task.division}
         </span>
+
         <span className={`text-xs uppercase font-semibold ${priorityColors[task.priority]}`}>
           {task.priority}
         </span>
       </div>
 
-      <h4 className="text-sm font-semibold text-gray-900 line-clamp-2">{task.title}</h4>
+      <h4 className="text-sm font-semibold text-gray-900 line-clamp-2">
+        {task.title}
+      </h4>
+
+      {needsRevision && (
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#fee2e2] text-[#991b1b]">
+            <AlertCircle className="w-3.5 h-3.5" />
+            Revisi Diperlukan
+          </div>
+
+          {task.revisionNote && (
+            <p className="text-xs text-[#991b1b] bg-[#fee2e2] rounded-md p-2 line-clamp-2">
+              Catatan: {task.revisionNote}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100">
         <div className="flex items-center space-x-1.5">
           <User className="w-3.5 h-3.5" />
           <span>{task.assignee?.name || 'Belum ada'}</span>
         </div>
+
         <div className="flex items-center space-x-1.5 text-gray-600">
           <Clock className="w-3.5 h-3.5" />
           <span>{formatDeadline(task.deadline)}</span>
