@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import Link from 'next/link';
+import { useTheme } from 'next-themes';
 import {
   LineChart,
   Line,
@@ -15,12 +16,10 @@ import {
 } from 'recharts';
 import { Download, CheckCircle, AlertTriangle } from 'lucide-react';
 import { ProtectedRoute } from '@/components/protected-route';
+import { Skeleton } from '@/components/ui/skeleton';
 import { fetcher } from '@/lib/api';
 import type { Division } from '@/types/sprinttrack';
 
-/* ---------- Tipe data sesuai respons be-sprinttrack (sprint.controller.ts) ---------- */
-// Catatan: BurndownPoint di types/sprinttrack.ts TIDAK sama dengan respons API
-// (API: day, date, ideal, actual). Karena itu tipe API didefinisikan di sini.
 interface ActiveSprint {
   id: string;
   name: string;
@@ -30,10 +29,10 @@ interface ActiveSprint {
 }
 
 interface BurndownApiPoint {
-  day: string; // "Hari 1", "Hari 2", ...
-  date: string; // "YYYY-MM-DD" (WIB)
+  day: string;
+  date: string;
   ideal: number;
-  actual: number | null; // null = hari itu belum terjadi
+  actual: number | null;
 }
 
 interface DivisionBlocker {
@@ -60,30 +59,28 @@ interface SprintReport {
     totalPending: number;
     completionRate: number;
     kpiTargetMet: boolean;
-    averageReviewTime: number; // jam; 0 = belum ada data
+    averageReviewTime: number;
     reviewTargetMet: boolean;
   };
   divisions: DivisionReport[];
   generatedAt: string;
 }
 
-/* ---------- Konstanta & fungsi bantu ---------- */
 const DIVISION_LABEL: Record<Division, string> = {
   MEKANIK: 'Mekanik',
   ELEKTRIK: 'Elektrik',
   PEMROGRAMAN: 'Pemrograman',
 };
 
-// Sembunyikan Navbar saat dicetak, dan atur margin kertas.
 const PRINT_CSS = `
 @page { margin: 16mm; }
 @media print { body > header { display: none !important; } }
 `;
 
 const focusRing =
-  'focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0A10]';
+  'focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-app)]';
 
-const TZ = 'Asia/Jakarta'; // backend menghitung hari dalam WIB
+const TZ = 'Asia/Jakarta';
 
 function fmtNum(n: number): string {
   return n.toLocaleString('id-ID', { maximumFractionDigits: 1 });
@@ -139,15 +136,14 @@ function Spinner() {
 
 function KpiCard(props: { title: string; value: string; valueClass: string; children: ReactNode }) {
   return (
-    <div className="bg-[#12121A] p-5 rounded-[14px] border border-white/[0.06]">
-      <p className="text-[12px] font-medium text-white/60">{props.title}</p>
+    <div className="bg-[var(--surface-1)] p-5 rounded-[14px] border border-[var(--border-subtle)]">
+      <p className="text-[12px] font-medium text-[var(--text-muted)]">{props.title}</p>
       <p className={`text-[26px] font-semibold mt-1.5 tracking-tight ${props.valueClass}`}>{props.value}</p>
       <div className="mt-1.5">{props.children}</div>
     </div>
   );
 }
 
-/* ---------- Tooltip kustom: bandingkan ideal vs aktual pada hari itu ---------- */
 function BurndownTooltip({
   active,
   payload,
@@ -167,22 +163,19 @@ function BurndownTooltip({
   }
 
   return (
-    <div className="rounded-[12px] border border-white/[0.12] bg-[#12121A] p-3 text-xs shadow-xl">
-      <p className="font-semibold text-white">
-        {p.day} <span className="font-normal text-white/55">({fmtDateKey(p.date)})</span>
+    <div className="rounded-[12px] border border-[var(--border-strong)] bg-[var(--surface-2)] p-3 text-xs shadow-xl">
+      <p className="font-semibold text-[var(--text-primary)]">
+        {p.day} <span className="font-normal text-[var(--text-muted)]">({fmtDateKey(p.date)})</span>
       </p>
-      <p className="mt-1 text-white/70">Ideal: {fmtNum(p.ideal)} tugas tersisa</p>
-      <p className="text-[#B9A6F7] font-semibold">
+      <p className="mt-1 text-[var(--text-secondary)]">Ideal: {fmtNum(p.ideal)} tugas tersisa</p>
+      <p className="text-[var(--accent-ink)] font-semibold">
         Aktual: {p.actual === null ? 'belum ada data' : `${fmtNum(p.actual)} tugas tersisa`}
       </p>
-      {selisih && <p className="mt-1 text-white/65">{selisih}</p>}
+      {selisih && <p className="mt-1 text-[var(--text-muted)]">{selisih}</p>}
     </div>
   );
 }
 
-/* ---------- Halaman ---------- */
-// Dibungkus ProtectedRoute (dari main): tanpa token, pengguna dialihkan ke /login.
-// Isi halaman dipisah ke AnalyticsContent supaya baru aktif (mengambil data) setelah lolos pengecekan.
 export default function AnalyticsPage() {
   return (
     <ProtectedRoute>
@@ -192,6 +185,9 @@ export default function AnalyticsPage() {
 }
 
 function AnalyticsContent() {
+  const { resolvedTheme } = useTheme();
+  const isDark = resolvedTheme !== 'light';
+
   const [sprints, setSprints] = useState<ActiveSprint[]>([]);
   const [selectedSprintId, setSelectedSprintId] = useState('');
   const [burndownData, setBurndownData] = useState<BurndownApiPoint[]>([]);
@@ -203,16 +199,15 @@ function AnalyticsContent() {
   const [needsLogin, setNeedsLogin] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // 1) Ambil sprint aktif
+  // 1) Ambil semua sprint (fallback ke /sprints/active)
   useEffect(() => {
     let ignore = false;
 
-    async function loadSprint() {
+    async function loadSprints() {
       setIsLoading(true);
       setError('');
       setNeedsLogin(false);
 
-      // Semua endpoint sprint butuh token login
       if (!localStorage.getItem('token')) {
         setNeedsLogin(true);
         setIsLoading(false);
@@ -220,18 +215,31 @@ function AnalyticsContent() {
       }
 
       try {
-        const res = await fetcher<{ data: ActiveSprint }>('/sprints/active');
+        const res = await fetcher<{ data: ActiveSprint[] }>('/sprints');
         if (ignore) return;
-        setSprints([res.data]);
-        setSelectedSprintId(res.data.id);
-      } catch (err) {
-        if (ignore) return;
-        setError(errorMessage(err));
-        setIsLoading(false);
+        const list = Array.isArray(res.data) ? res.data : [];
+        if (list.length > 0) {
+          setSprints(list);
+          const preferred = list.find((s) => s.isActive) ?? list[0];
+          setSelectedSprintId(preferred.id);
+          return;
+        }
+        throw new Error('Tidak ada sprint tersedia.');
+      } catch {
+        try {
+          const fallback = await fetcher<{ data: ActiveSprint }>('/sprints/active');
+          if (ignore) return;
+          setSprints([fallback.data]);
+          setSelectedSprintId(fallback.data.id);
+        } catch (err) {
+          if (ignore) return;
+          setError(errorMessage(err));
+          setIsLoading(false);
+        }
       }
     }
 
-    loadSprint();
+    loadSprints();
     return () => {
       ignore = true;
     };
@@ -266,14 +274,13 @@ function AnalyticsContent() {
     };
   }, [selectedSprintId, reloadKey]);
 
-  // Ekspor: ambil laporan terbaru, lalu buka tampilan cetak (pilih "Simpan sebagai PDF")
   const handleExport = async () => {
     if (!selectedSprintId || isExporting) return;
     setExportError('');
     setIsExporting(true);
     try {
       const res = await fetcher<{ data: SprintReport }>(`/sprints/${selectedSprintId}/report`);
-      flushSync(() => setSummaryReport(res.data)); // pastikan layar cetak sudah terisi data terbaru
+      flushSync(() => setSummaryReport(res.data));
       window.print();
     } catch (err) {
       setExportError(errorMessage(err));
@@ -282,28 +289,32 @@ function AnalyticsContent() {
     }
   };
 
-  /* ---- Turunan data untuk tampilan ---- */
   const summary = summaryReport?.summary;
   const hasTasks = (summary?.totalTasks ?? 0) > 0;
   const actualCount = burndownData.filter((p) => p.actual !== null).length;
   const chartEmpty = burndownData.length === 0 || !hasTasks || actualCount === 0;
 
+  const gridStroke = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.10)';
+  const axisStroke = isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.20)';
+  const tickFill = isDark ? 'rgba(255,255,255,0.68)' : '#334155';
+  const labelFill = isDark ? 'rgba(255,255,255,0.58)' : '#475569';
+  const actualStroke = isDark ? '#B9A6F7' : '#6D4AFF';
+
   return (
     <>
       <style>{PRINT_CSS}</style>
 
-      {/* ===== Tampilan layar (disembunyikan saat dicetak) ===== */}
       <div className="print:hidden px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* Header & pemilih sprint */}
         <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
           <div>
-            <p className="text-[12px] font-normal uppercase tracking-[0.04em] text-white/35">
+            <p className="text-[12px] font-medium uppercase tracking-[0.04em] text-[var(--text-disabled)]">
               INSIGHTS &amp; REPORT
             </p>
-            <h1 className="text-[24px] font-medium text-white tracking-tight mt-1">
+            <h1 className="text-[24px] font-semibold text-[var(--text-primary)] tracking-tight mt-1">
               Analitik &amp; Laporan Sprint
             </h1>
-            <p className="text-[12px] text-white/55 mt-1">
+            <p className="text-[12px] text-[var(--text-muted)] mt-1">
               Visualisasi Burndown Chart dan rekap performa lintas divisi Tim Robotik Abinara.
             </p>
           </div>
@@ -311,14 +322,14 @@ function AnalyticsContent() {
           <div className="flex flex-wrap items-center gap-3">
             {sprints.length > 0 && (
               <div className="flex items-center gap-2">
-                <label htmlFor="sprint-select" className="text-[12px] font-medium text-white/60">
+                <label htmlFor="sprint-select" className="text-[12px] font-medium text-[var(--text-secondary)]">
                   Sprint:
                 </label>
                 <select
                   id="sprint-select"
                   value={selectedSprintId}
                   onChange={(e) => setSelectedSprintId(e.target.value)}
-                  className={`h-9 text-[12px] font-medium border border-white/[0.08] rounded-[10px] px-3 bg-[#12121A] text-white cursor-pointer ${focusRing}`}
+                  className={`h-9 text-[12px] font-medium border border-[var(--border-strong)] rounded-[10px] px-3 bg-[var(--surface-1)] text-[var(--text-primary)] ${focusRing}`}
                 >
                   {sprints.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -334,7 +345,7 @@ function AnalyticsContent() {
               type="button"
               onClick={handleExport}
               disabled={!selectedSprintId || isLoading || isExporting}
-              className={`inline-flex items-center justify-center gap-2 h-9 px-4 bg-[#B9A6F7] text-[#14102A] rounded-[12px] text-[13px] font-medium hover:brightness-105 hover:shadow-[0_0_24px_rgba(185,166,247,0.35)] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${focusRing}`}
+              className={`inline-flex items-center justify-center gap-2 h-9 px-4 bg-[var(--accent-primary)] text-[var(--accent-primary-text)] rounded-[12px] text-[13px] font-semibold hover:brightness-105 hover:shadow-[0_0_24px_rgba(124,92,255,0.28)] transition-all disabled:opacity-50 ${focusRing}`}
             >
               {isExporting ? <Spinner /> : <Download className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />}
               {isExporting ? 'Menyiapkan…' : 'Unduh Laporan PDF'}
@@ -343,69 +354,87 @@ function AnalyticsContent() {
         </div>
 
         {exportError && (
-          <p role="alert" className="rounded-[12px] border border-[#F0615E]/30 bg-[#F0615E]/10 px-4 py-3 text-[13px] font-medium text-[#FCA5A5]">
+          <p role="alert" className="rounded-[12px] border border-red-500/30 bg-red-500/10 px-4 py-3 text-[13px] font-medium text-red-700 dark:text-[#FCA5A5]">
             Gagal menyiapkan laporan: {exportError}
           </p>
         )}
 
-        {/* ---- Belum login ---- */}
         {needsLogin && (
-          <div role="alert" className="rounded-[14px] border border-[#F5C518]/30 bg-[#F5C518]/10 p-6 text-[13px] text-[#F2C94C]">
+          <div role="alert" className="rounded-[14px] border border-amber-500/30 bg-amber-500/10 p-6 text-[13px] text-amber-800 dark:text-[#F2C94C]">
             <p className="font-medium">Masuk terlebih dahulu untuk melihat analitik sprint.</p>
             <Link
               href="/login"
-              className={`mt-3 inline-flex items-center h-9 px-4 rounded-[10px] bg-[#B9A6F7] text-[#14102A] font-medium hover:brightness-105 cursor-pointer ${focusRing}`}
+              className={`mt-3 inline-flex items-center h-9 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] font-medium hover:brightness-105 ${focusRing}`}
             >
               Ke halaman masuk
             </Link>
           </div>
         )}
 
-        {/* ---- Gagal memuat ---- */}
         {!needsLogin && error && (
-          <div role="alert" className="rounded-[14px] border border-[#F0615E]/30 bg-[#F0615E]/10 p-6 text-[13px] text-[#FCA5A5]">
+          <div role="alert" className="rounded-[14px] border border-red-500/30 bg-red-500/10 p-6 text-[13px] text-red-700 dark:text-[#FCA5A5]">
             <p className="font-medium">{error}</p>
             <button
               type="button"
               onClick={() => setReloadKey((k) => k + 1)}
-              className={`mt-3 h-9 px-4 rounded-[10px] border border-[#F0615E]/40 text-[#FCA5A5] font-medium hover:bg-[#F0615E]/15 cursor-pointer ${focusRing}`}
+              className={`mt-3 h-9 px-4 rounded-[10px] border border-red-500/40 text-red-700 dark:text-[#FCA5A5] font-medium hover:bg-red-500/15 ${focusRing}`}
             >
               Coba lagi
             </button>
           </div>
         )}
 
-        {/* ---- Memuat ---- */}
+        {/* Skeleton Loading */}
         {!needsLogin && !error && isLoading && (
           <div role="status" aria-busy="true" className="space-y-6">
             <span className="sr-only">Memuat data analitik…</span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-28 rounded-[14px] bg-[#12121A] border border-white/[0.06] animate-pulse motion-reduce:animate-none" />
+                <div
+                  key={i}
+                  className="bg-[var(--surface-1)] p-5 rounded-[14px] border border-[var(--border-subtle)] space-y-3"
+                >
+                  <Skeleton className="h-3.5 w-36" />
+                  <Skeleton className="h-8 w-24" />
+                  <Skeleton className="h-3 w-48" />
+                </div>
               ))}
             </div>
-            <div className="h-96 rounded-[18px] bg-[#12121A] border border-white/[0.06] animate-pulse motion-reduce:animate-none" />
+            <div className="bg-[var(--surface-1)] p-6 rounded-[18px] border border-[var(--border-subtle)] space-y-4">
+              <div className="space-y-2">
+                <Skeleton className="h-5 w-40" />
+                <Skeleton className="h-3.5 w-2/3" />
+              </div>
+              <Skeleton className="h-72 w-full rounded-[14px]" />
+            </div>
           </div>
         )}
 
-        {/* ---- Konten ---- */}
+        {/* Konten */}
         {!needsLogin && !error && !isLoading && summary && (
           <>
-            {/* Kartu ringkasan metrik (KPI) */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <KpiCard
                 title="Tingkat Penyelesaian (Target ≥ 80%)"
                 value={hasTasks ? `${fmtNum(summary.completionRate)}%` : '—'}
-                valueClass={!hasTasks ? 'text-white/70' : summary.kpiTargetMet ? 'text-[#4ADE80]' : 'text-[#F0615E]'}
+                valueClass={
+                  !hasTasks
+                    ? 'text-[var(--text-secondary)]'
+                    : summary.kpiTargetMet
+                      ? 'text-emerald-600 dark:text-[#4ADE80]'
+                      : 'text-red-600 dark:text-[#F0615E]'
+                }
               >
                 {hasTasks ? (
                   <>
-                    <p className="text-[12px] text-white/55">
+                    <p className="text-[12px] text-[var(--text-muted)]">
                       {summary.totalDone} dari {summary.totalTasks} tugas telah selesai
                     </p>
                     <p
                       className={`mt-1 flex items-center gap-1 text-[12px] font-medium ${
-                        summary.kpiTargetMet ? 'text-[#4ADE80]' : 'text-[#F0615E]'
+                        summary.kpiTargetMet
+                          ? 'text-emerald-600 dark:text-[#4ADE80]'
+                          : 'text-red-600 dark:text-[#F0615E]'
                       }`}
                     >
                       {summary.kpiTargetMet ? (
@@ -417,16 +446,16 @@ function AnalyticsContent() {
                     </p>
                   </>
                 ) : (
-                  <p className="text-[12px] text-white/55">Belum ada tugas pada sprint ini</p>
+                  <p className="text-[12px] text-[var(--text-muted)]">Belum ada tugas pada sprint ini</p>
                 )}
               </KpiCard>
 
               <KpiCard
                 title="Tugas Pending / Tertunda"
                 value={`${summary.totalPending} Tugas`}
-                valueClass="text-[#F59E42]"
+                valueClass="text-amber-600 dark:text-[#F59E42]"
               >
-                <p className="text-[12px] text-white/55">
+                <p className="text-[12px] text-[var(--text-muted)]">
                   {summary.totalPending === 0
                     ? 'Semua tugas selesai'
                     : (summaryReport?.divisions ?? [])
@@ -442,13 +471,13 @@ function AnalyticsContent() {
                 }
                 valueClass={
                   summary.averageReviewTime === 0
-                    ? 'text-white/70'
+                    ? 'text-[var(--text-secondary)]'
                     : summary.reviewTargetMet
-                      ? 'text-[#B9A6F7]'
-                      : 'text-[#F0615E]'
+                      ? 'text-[var(--accent-ink)]'
+                      : 'text-red-600 dark:text-[#F0615E]'
                 }
               >
-                <p className="text-[12px] text-white/55">
+                <p className="text-[12px] text-[var(--text-muted)]">
                   {summary.averageReviewTime === 0
                     ? 'Belum ada tugas yang selesai melalui review'
                     : `Rata-rata ${fmtNum(summary.averageReviewTime)} jam (target < 24 jam)`}
@@ -457,21 +486,26 @@ function AnalyticsContent() {
             </div>
 
             {/* Grafik Burndown */}
-            <section aria-labelledby="burndown-heading" className="bg-[#0E0E15] p-6 rounded-[18px] border border-white/[0.06] space-y-4">
+            <section
+              aria-labelledby="burndown-heading"
+              className="bg-[var(--surface-1)] p-6 rounded-[18px] border border-[var(--border-subtle)] space-y-4"
+            >
               <div>
-                <h2 id="burndown-heading" className="text-[15px] font-medium text-white">
+                <h2 id="burndown-heading" className="text-[15px] font-semibold text-[var(--text-primary)]">
                   Burndown Chart
                 </h2>
-                <p className="text-[12px] text-white/55 mt-0.5">
+                <p className="text-[12px] text-[var(--text-muted)] mt-0.5">
                   Perbandingan garis ideal dengan sisa tugas aktual per hari. Garis aktual yang berada di atas
                   garis ideal berarti pekerjaan tertinggal dari rencana.
                 </p>
               </div>
 
               {chartEmpty ? (
-                <div className="flex h-80 flex-col items-center justify-center rounded-[14px] border border-dashed border-white/[0.1] px-4 text-center">
-                  <p className="text-[14px] font-medium text-white">Belum ada data pengerjaan</p>
-                  <p className="mt-1 max-w-md text-[12px] text-white/55">
+                <div className="flex h-80 flex-col items-center justify-center rounded-[14px] border border-dashed border-[var(--border-strong)] px-4 text-center">
+                  <p className="text-[14px] font-medium text-[var(--text-primary)]">
+                    Belum ada data pengerjaan
+                  </p>
+                  <p className="mt-1 max-w-md text-[12px] text-[var(--text-muted)]">
                     {!hasTasks
                       ? 'Sprint ini belum memiliki tugas. Grafik akan muncul setelah tugas ditambahkan dan mulai dikerjakan.'
                       : 'Sprint belum dimulai. Grafik akan muncul setelah hari pertama berjalan.'}
@@ -480,36 +514,36 @@ function AnalyticsContent() {
               ) : (
                 <>
                   {actualCount === 1 && (
-                    <p className="text-[12px] text-white/65">
+                    <p className="text-[12px] text-[var(--text-secondary)]">
                       Sprint baru dimulai. Garis aktual akan bertambah satu titik setiap hari.
                     </p>
                   )}
                   <div className="h-80 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={burndownData} margin={{ top: 10, right: 30, left: 0, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                        <CartesianGrid strokeDasharray="3 3" stroke={gridStroke} />
                         <XAxis
                           dataKey="day"
-                          stroke="rgba(255,255,255,0.12)"
-                          tick={{ fontSize: 12, fill: 'rgba(255,255,255,0.65)' }}
+                          stroke={axisStroke}
+                          tick={{ fontSize: 12, fill: tickFill }}
                           label={{
                             value: 'Hari kalender sprint',
                             position: 'insideBottom',
                             offset: -12,
                             fontSize: 12,
-                            fill: 'rgba(255,255,255,0.55)',
+                            fill: labelFill,
                           }}
                         />
                         <YAxis
                           allowDecimals={false}
-                          stroke="rgba(255,255,255,0.12)"
-                          tick={{ fontSize: 12, fill: 'rgba(255,255,255,0.65)' }}
+                          stroke={axisStroke}
+                          tick={{ fontSize: 12, fill: tickFill }}
                           label={{
                             value: 'Sisa tugas',
                             angle: -90,
                             position: 'insideLeft',
                             fontSize: 12,
-                            fill: 'rgba(255,255,255,0.55)',
+                            fill: labelFill,
                           }}
                         />
                         <Tooltip content={<BurndownTooltip />} />
@@ -517,9 +551,8 @@ function AnalyticsContent() {
                           verticalAlign="top"
                           height={36}
                           wrapperStyle={{ fontSize: '12px' }}
-                          formatter={(value: string) => <span style={{ color: 'rgba(255,255,255,0.75)' }}>{value}</span>}
+                          formatter={(value: string) => <span style={{ color: tickFill }}>{value}</span>}
                         />
-                        {/* Ideal: putus-putus abu-abu netral */}
                         <Line
                           type="linear"
                           dataKey="ideal"
@@ -529,22 +562,20 @@ function AnalyticsContent() {
                           strokeWidth={2}
                           dot={false}
                         />
-                        {/* Aktual: solid tebal aksen lavender/biru terang */}
                         <Line
                           type="linear"
                           dataKey="actual"
                           name="Sisa Aktual (garis tebal)"
-                          stroke="#B9A6F7"
+                          stroke={actualStroke}
                           strokeWidth={3}
-                          dot={{ r: 4, fill: '#B9A6F7' }}
-                          activeDot={{ r: 6, fill: '#FFFFFF' }}
+                          dot={{ r: 4, fill: actualStroke }}
+                          activeDot={{ r: 6, fill: isDark ? '#FFFFFF' : '#14102A' }}
                           connectNulls={false}
                         />
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
 
-                  {/* Versi tabel untuk pembaca layar */}
                   <table className="sr-only">
                     <caption>Data burndown per hari</caption>
                     <thead>
@@ -573,13 +604,11 @@ function AnalyticsContent() {
         )}
       </div>
 
-      {/* ===== Tampilan cetak / PDF (hanya muncul saat dicetak) ===== */}
       {summaryReport && <PrintReport report={summaryReport} />}
     </>
   );
 }
 
-/* ---------- Laporan siap cetak: rekap performa per divisi ---------- */
 function PrintReport({ report }: { report: SprintReport }) {
   const { sprint, summary, divisions } = report;
   const th = 'border border-gray-700 px-2 py-1 text-left font-semibold';

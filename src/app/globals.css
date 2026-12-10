@@ -2,66 +2,133 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Light theme (WCAG AA contrast verified) */
 :root {
-  /* Surface */
+  --bg-base: #F3F4F8;
+  --bg-app: #F8F9FC;
+  --surface-1: #FFFFFF;
+  --surface-2: #FFFFFF;
+  --surface-3: #EEF0F7;
+
+  --border-subtle: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.18);
+  --border-hover: rgba(15, 23, 42, 0.30);
+
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #526074;
+  --text-disabled: #64748B;
+
+  --accent-primary: #6D4AFF;
+  --accent-primary-text: #FFFFFF;
+  --accent-ink: #5B38E6;
+  --accent-soft: rgba(109, 74, 255, 0.10);
+  --accent-glow: #7C5CFF;
+  --accent-ring: rgba(109, 74, 255, 0.22);
+
+  --status-todo: #6D5BFF;
+  --status-progress: #D97706;
+  --status-review: #EA580C;
+  --status-done: #16A34A;
+
+  --priority-high: #DC2626;
+  --priority-medium: #B45309;
+  --priority-low: #15803D;
+
+  --skeleton-bg: rgba(15, 23, 42, 0.08);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  color-scheme: light;
+}
+
+/* Dark theme (Aivora DESIGN.md tokens) */
+.dark {
   --bg-base: #07070B;
   --bg-app: #0A0A10;
   --surface-1: #0E0E15;
   --surface-2: #12121A;
   --surface-3: #171722;
 
-  /* Border */
-  --border-subtle: rgba(255, 255, 255, 0.06);
-  --border-strong: rgba(255, 255, 255, 0.12);
+  --border-subtle: rgba(255, 255, 255, 0.07);
+  --border-strong: rgba(255, 255, 255, 0.14);
+  --border-hover: rgba(255, 255, 255, 0.22);
 
-  /* Text (WCAG AA tuned muted >= 55% per DESIGN.md section 10) */
   --text-primary: #FFFFFF;
-  --text-secondary: rgba(255, 255, 255, 0.72);
-  --text-muted: rgba(255, 255, 255, 0.56);
-  --text-disabled: rgba(255, 255, 255, 0.34);
+  --text-secondary: rgba(255, 255, 255, 0.74);
+  --text-muted: rgba(255, 255, 255, 0.58);
+  --text-disabled: rgba(255, 255, 255, 0.42);
 
-  /* Accent */
   --accent-primary: #B9A6F7;
   --accent-primary-text: #14102A;
+  --accent-ink: #B9A6F7;
+  --accent-soft: rgba(185, 166, 247, 0.14);
   --accent-glow: #7C5CFF;
+  --accent-ring: rgba(185, 166, 247, 0.18);
 
-  /* Status */
   --status-todo: #6D5BFF;
   --status-progress: #F5C518;
   --status-review: #F59E42;
   --status-done: #34D058;
 
-  /* Priority */
   --priority-high: #F0615E;
   --priority-medium: #F2C94C;
   --priority-low: #4ADE80;
 
-  /* Radius */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --skeleton-bg: rgba(255, 255, 255, 0.08);
 
   color-scheme: dark;
 }
 
-body {
-  color: var(--text-primary);
-  background-color: var(--bg-base);
-  font-family: var(--font-inter), var(--font-jakarta), system-ui, -apple-system, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+@layer base {
+  body {
+    color: var(--text-primary);
+    background-color: var(--bg-base);
+    font-family: var(--font-inter), var(--font-jakarta), system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  summary,
+  a[href] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
 }
 
-/* Task card gradient surface */
+/* Smooth circular reveal for AnimatedThemeToggler */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Task card surface */
 .task-card {
-  background: linear-gradient(180deg, #13131B 0%, #0F0F16 100%);
+  background: var(--surface-2);
   border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   transition: border-color 180ms ease-out, transform 180ms ease-out, background-color 180ms ease-out;
 }
 
+.dark .task-card {
+  background: linear-gradient(180deg, #13131B 0%, #0F0F16 100%);
+  box-shadow: none;
+}
+
 .task-card:hover {
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: var(--border-hover);
   transform: translateY(-1px);
 }
 
@@ -77,10 +144,10 @@ body {
 /* Subtle horizontal fade divider */
 .card-divider {
   height: 1px;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.1) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, var(--border-strong) 50%, transparent 100%);
 }
 
-/* Subtle dark scrollbar */
+/* Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -91,15 +158,15 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--border-strong);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--border-hover);
 }
 
-/* Ensure printed reports on /analytics print cleanly black-on-white */
+/* Print stylesheet for /analytics PDF reports */
 @media print {
   body {
     background: #ffffff !important;

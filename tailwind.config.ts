@@ -1,25 +1,27 @@
 import type { Config } from 'tailwindcss';
 
 const config: Config = {
+  darkMode: 'class',
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
     './src/components/**/*.{js,ts,jsx,tsx,mdx}',
+    './src/registry/**/*.{js,ts,jsx,tsx,mdx}',
     './src/app/**/*.{js,ts,jsx,tsx,mdx}',
   ],
   theme: {
     extend: {
       colors: {
-        base: '#07070B',
-        app: '#0A0A10',
+        base: 'var(--bg-base)',
+        app: 'var(--bg-app)',
         surface: {
-          1: '#0E0E15',
-          2: '#12121A',
-          3: '#171722',
+          1: 'var(--surface-1)',
+          2: 'var(--surface-2)',
+          3: 'var(--surface-3)',
         },
         accent: {
-          DEFAULT: '#B9A6F7',
-          glow: '#7C5CFF',
-          ink: '#14102A',
+          DEFAULT: 'var(--accent-primary)',
+          glow: 'var(--accent-glow)',
+          ink: 'var(--accent-primary-text)',
         },
         status: {
           todo: '#6D5BFF',
@@ -43,6 +45,22 @@ const config: Config = {
       },
       fontFamily: {
         sans: ['var(--font-inter)', 'var(--font-jakarta)', 'system-ui', '-apple-system', 'sans-serif'],
+      },
+      keyframes: {
+        meteor: {
+          '0%': {
+            transform: 'rotate(var(--meteor-angle, -215deg)) translateX(0)',
+            opacity: '1',
+          },
+          '70%': { opacity: '1' },
+          '100%': {
+            transform: 'rotate(var(--meteor-angle, -215deg)) translateX(-520px)',
+            opacity: '0',
+          },
+        },
+      },
+      animation: {
+        meteor: 'meteor 5s linear infinite',
       },
     },
   },

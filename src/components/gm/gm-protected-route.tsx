@@ -1,9 +1,9 @@
-
 'use client';
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getUser } from '@/lib/auth';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface GMProtectedRouteProps {
   children: React.ReactNode;
@@ -36,8 +36,17 @@ export default function GMProtectedRoute({
 
   if (isChecking) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <p className="text-[13px] text-white/55">Memeriksa hak akses...</p>
+      <div role="status" aria-busy="true" className="px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <span className="sr-only">Memeriksa hak akses...</span>
+        <div className="space-y-2">
+          <Skeleton className="h-3 w-32" />
+          <Skeleton className="h-7 w-56" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <Skeleton className="h-36 rounded-[18px]" />
+          <Skeleton className="h-36 rounded-[18px]" />
+        </div>
+        <Skeleton className="h-64 rounded-[18px]" />
       </div>
     );
   }

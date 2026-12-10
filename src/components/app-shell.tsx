@@ -6,28 +6,33 @@ import { usePathname, useRouter } from 'next/navigation';
 import {
   BarChart3,
   Bell,
-  ChevronsUpDown,
   Copy,
   Check,
   Kanban,
   LayoutDashboard,
   LogOut,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
   Sparkles,
   X,
 } from 'lucide-react';
 import { AUTH_EVENT, clearSession, getUser } from '@/lib/auth';
 import type { User } from '@/types/sprinttrack';
+import { AnimatedThemeToggler } from '@/registry/magicui/animated-theme-toggler';
 
 export const SEARCH_EVENT = 'sprinttrack:search';
 export const TOGGLE_RISKY_EVENT = 'sprinttrack:toggle-risky';
 
+const SIDEBAR_STORAGE_KEY = 'sprinttrack:sidebar-collapsed';
+
 const BOT_COMMANDS = [
-  { cmd: 'update T-101 in_progress', desc: 'Ubah status tugas milikmu secara real-time' },
-  { cmd: 'selesai #T-101', desc: 'Ajukan tugas ke kolom Review Staff Ahli' },
-  { cmd: 'log T-101 Selesai merakit sensor', desc: 'Catat progres aktivitas ke log tugas' },
-  { cmd: 'tugas', desc: 'Lihat daftar tugas aktif kamu di sprint ini' },
+  { cmd: 'tugas', desc: 'Tampilkan papan Kanban tugas sprint aktif (+ pintasan angka 1-4)' },
+  { cmd: 'update T-1 in_progress', desc: 'Ubah status tugas milikmu secara real-time (todo, in_progress, review, done)' },
+  { cmd: 'selesai #T-1', desc: 'Alias cepat ajukan tugas ke kolom Review Staff Ahli' },
+  { cmd: 'log T-1 Selesai merakit sensor api', desc: 'Catat progres aktivitas ke log tugas (minimal 3 kata)' },
+  { cmd: 'help', desc: 'Tampilkan menu bantuan & daftar perintah bot' },
   { cmd: 'ping', desc: 'Cek status koneksi WhatsApp Bot SprintTrack' },
 ];
 
@@ -43,11 +48,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [botGuideOpen, setBotGuideOpen] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
 
   const isAuthPage = pathname === '/login' || pathname === '/register';
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(SIDEBAR_STORAGE_KEY);
+      if (saved === '1') setSidebarCollapsed(true);
+    } catch {
+      // Ignore storage access issues
+    }
+  }, []);
 
   useEffect(() => {
     const syncUser = () => setUser(getUser());
@@ -75,6 +90,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const handleSearchChange = (value: string) => {
     setSearchQuery(value);
@@ -120,52 +147,53 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: '/gm/dashboard', label: 'Dasbor GM', icon: LayoutDashboard, visible: canAccessGM },
   ].filter((item) => item.visible);
 
-  // Clean standalone dark layout for auth pages
+  // Standalone layout for /login and /register (theme-aware)
   if (isAuthPage) {
     return (
-      <div className="relative min-h-screen bg-[#07070B] text-white overflow-hidden">
+      <div className="relative min-h-screen bg-[var(--bg-base)] text-[var(--text-primary)] overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed -top-40 right-[-120px] h-[500px] w-[500px] rounded-full opacity-90 blur-[120px]"
+          className="pointer-events-none fixed -top-40 right-[-120px] h-[500px] w-[500px] rounded-full opacity-50 dark:opacity-90 blur-[120px]"
           style={{
             background:
               'radial-gradient(circle, rgba(124,92,255,0.34) 0%, rgba(124,92,255,0) 70%)',
           }}
         />
-        <header className="relative z-10 h-16 border-b border-white/[0.06] bg-[#0A0A10]/70 backdrop-blur-md">
-          <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
+        <header className="relative z-20 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-1)]/80 backdrop-blur-md">
+          <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-2">
             <Link
               href="/"
-              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] rounded-md"
+              className="flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded-md"
             >
-              <span className="h-7 w-7 rounded-lg bg-[#B9A6F7] text-[#14102A] flex items-center justify-center font-bold text-xs">
+              <span className="h-7 w-7 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-xs">
                 ST
               </span>
-              <span className="text-[20px] font-semibold tracking-tight text-white">
+              <span className="text-[19px] font-semibold tracking-tight text-[var(--text-primary)]">
                 SprintTrack
               </span>
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-[6px] border border-white/[0.08] bg-white/[0.04] text-white/70">
+              <span className="hidden sm:inline text-[11px] font-medium px-2 py-0.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--surface-3)] text-[var(--text-secondary)]">
                 Abinara-1
               </span>
             </Link>
 
             <div className="flex items-center gap-2">
+              <AnimatedThemeToggler />
               <Link
                 href="/login"
-                className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] ${
+                className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
                   pathname === '/login'
-                    ? 'bg-[#171722] text-white border border-white/[0.12]'
-                    : 'text-white/65 hover:text-white hover:bg-white/[0.04]'
+                    ? 'bg-[var(--surface-3)] text-[var(--text-primary)] border border-[var(--border-strong)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)]'
                 }`}
               >
                 Masuk
               </Link>
               <Link
                 href="/register"
-                className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] ${
+                className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
                   pathname === '/register'
-                    ? 'bg-[#B9A6F7] text-[#14102A]'
-                    : 'border border-white/[0.08] text-white/80 hover:text-white hover:border-white/[0.16]'
+                    ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)]'
+                    : 'border border-[var(--border-strong)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)]'
                 }`}
               >
                 Daftar
@@ -178,39 +206,65 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full p-4 bg-[#0E0E15] border-r border-white/[0.06]">
-      {/* Brand Header */}
-      <div className="flex items-center justify-between px-2 py-1.5 mb-5">
+  const renderSidebarContent = (collapsed: boolean, isMobile = false) => (
+    <div
+      className={`flex flex-col h-full bg-[var(--surface-1)] border-r border-[var(--border-subtle)] transition-[padding] duration-200 ${
+        collapsed ? 'px-2.5 py-4' : 'p-4'
+      }`}
+    >
+      {/* Brand Header + Collapse Toggle */}
+      <div
+        className={`flex items-center mb-5 ${
+          collapsed ? 'flex-col gap-2.5 justify-center' : 'justify-between px-1.5 py-1'
+        }`}
+      >
         <Link
           href="/"
-          className="flex items-center gap-2.5 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] rounded-md"
+          title="SprintTrack Abinara-1"
+          className="flex items-center gap-2.5 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] rounded-md"
         >
-          <span className="h-7 w-7 rounded-lg bg-[#B9A6F7] text-[#14102A] flex items-center justify-center font-bold text-xs shrink-0">
+          <span className="h-8 w-8 rounded-lg bg-[var(--accent-primary)] text-[var(--accent-primary-text)] flex items-center justify-center font-bold text-xs shrink-0">
             ST
           </span>
-          <div className="min-w-0">
-            <p className="text-[19px] font-semibold leading-[1.1] tracking-tight text-white truncate">
-              SprintTrack
-            </p>
-            <p className="text-[10px] text-white/45 tracking-wide uppercase mt-0.5">
-              Abinara-1 ITS
-            </p>
-          </div>
+          {!collapsed && (
+            <div className="min-w-0">
+              <p className="text-[18px] font-semibold leading-[1.1] tracking-tight text-[var(--text-primary)] truncate">
+                SprintTrack
+              </p>
+              <p className="text-[10px] text-[var(--text-muted)] tracking-wide uppercase mt-0.5">
+                Abinara-1 ITS
+              </p>
+            </div>
+          )}
         </Link>
-        <span
-          aria-hidden="true"
-          className="h-7 w-7 rounded-[8px] flex items-center justify-center text-white/40"
-        >
-          <ChevronsUpDown className="w-4 h-4" strokeWidth={1.5} />
-        </span>
+
+        {!isMobile && (
+          <button
+            type="button"
+            onClick={toggleSidebarCollapsed}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Perluas sidebar' : 'Kecilkan sidebar'}
+            title={collapsed ? 'Perluas sidebar' : 'Kecilkan sidebar'}
+            className="h-8 w-8 rounded-[9px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)] hover:border-[var(--border-strong)] flex items-center justify-center transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+          >
+            {collapsed ? (
+              <PanelLeftOpen className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+            ) : (
+              <PanelLeftClose className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+            )}
+          </button>
+        )}
       </div>
 
       {/* Menu Section */}
       <div className="flex-1 space-y-1">
-        <p className="px-3 pb-2 text-[11px] font-normal uppercase tracking-[0.06em] text-white/35">
-          MENU
-        </p>
+        {!collapsed ? (
+          <p className="px-3 pb-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--text-disabled)]">
+            MENU
+          </p>
+        ) : (
+          <div className="h-px bg-[var(--border-subtle)] mx-2 mb-3" />
+        )}
 
         <nav className="space-y-1" aria-label="Navigasi utama">
           {navItems.map((item) => {
@@ -224,81 +278,110 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] font-normal transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] ${
+                title={collapsed ? item.label : undefined}
+                aria-label={collapsed ? item.label : undefined}
+                aria-current={isActive ? 'page' : undefined}
+                className={`relative flex items-center rounded-[10px] text-[13px] transition-colors min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                  collapsed ? 'justify-center px-2' : 'gap-2.5 px-3 py-2.5'
+                } ${
                   isActive
-                    ? 'bg-[#171722] text-white font-medium border border-white/[0.06]'
-                    : 'text-white/55 hover:text-white/85 hover:bg-white/[0.04]'
+                    ? 'bg-[var(--surface-3)] text-[var(--text-primary)] font-medium border border-[var(--border-strong)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)]/60 border border-transparent'
                 }`}
               >
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-[var(--accent-primary)]"
+                  />
+                )}
                 <Icon
-                  className={`w-4 h-4 shrink-0 ${isActive ? 'text-white' : 'text-white/50'}`}
-                  strokeWidth={1.5}
+                  className={`w-4 h-4 shrink-0 ${
+                    isActive ? 'text-[var(--accent-ink)]' : 'text-[var(--text-muted)]'
+                  }`}
+                  strokeWidth={1.6}
                   aria-hidden="true"
                 />
-                <span>{item.label}</span>
+                {!collapsed && <span className="truncate">{item.label}</span>}
               </Link>
             );
           })}
         </nav>
       </div>
 
-      {/* Bottom Promo / WhatsApp Bot Card (Aivora accent gradient card) */}
-      <div
-        className="relative overflow-hidden rounded-[18px] border border-white/[0.08] p-4 text-center mt-4"
-        style={{
-          background: 'linear-gradient(160deg, #3B2F6B 0%, #1A1530 100%)',
-        }}
-      >
+      {/* Bottom Promo / WhatsApp Bot Card */}
+      {collapsed ? (
+        <button
+          type="button"
+          onClick={() => setBotGuideOpen(true)}
+          title="Lihat Perintah Bot WhatsApp"
+          aria-label="Lihat Perintah Bot WhatsApp"
+          className="mt-4 mx-auto h-10 w-10 rounded-[12px] border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-ink)] hover:brightness-110 flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+        >
+          <Sparkles className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
+        </button>
+      ) : (
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 h-28 w-44 rounded-full blur-2xl"
+          className="relative overflow-hidden rounded-[18px] border border-white/[0.1] p-4 text-center mt-4"
           style={{
-            background:
-              'radial-gradient(circle, rgba(124,92,255,0.45) 0%, rgba(124,92,255,0) 75%)',
+            background: 'linear-gradient(160deg, #3B2F6B 0%, #1A1530 100%)',
           }}
-        />
-        <div className="relative z-10 flex flex-col items-center">
-          <div className="h-8 w-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mb-2.5">
-            <Sparkles className="w-4 h-4 text-[#B9A6F7]" strokeWidth={1.5} aria-hidden="true" />
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 h-28 w-44 rounded-full blur-2xl"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(124,92,255,0.45) 0%, rgba(124,92,255,0) 75%)',
+            }}
+          />
+          <div className="relative z-10 flex flex-col items-center">
+            <div className="h-8 w-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mb-2.5">
+              <Sparkles className="w-4 h-4 text-[#B9A6F7]" strokeWidth={1.5} aria-hidden="true" />
+            </div>
+            <p className="text-[14px] font-medium text-white">Bot WhatsApp</p>
+            <p className="text-[11px] text-white/70 leading-[1.45] mt-1">
+              Update status &amp; log progres langsung lewat chat WhatsApp.
+            </p>
+            <button
+              type="button"
+              onClick={() => setBotGuideOpen(true)}
+              className="mt-3 text-[12px] font-medium text-[#D2C4FF] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] rounded px-2 py-1"
+            >
+              Lihat Perintah Bot
+            </button>
           </div>
-          <p className="text-[14px] font-medium text-white">Bot WhatsApp</p>
-          <p className="text-[11px] text-white/65 leading-[1.45] mt-1">
-            Update status &amp; log progres langsung lewat chat WhatsApp.
-          </p>
-          <button
-            type="button"
-            onClick={() => setBotGuideOpen(true)}
-            className="mt-3 text-[12px] font-medium text-[#B9A6F7] hover:text-white transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] rounded px-2 py-1"
-          >
-            Lihat Perintah Bot
-          </button>
         </div>
-      </div>
+      )}
     </div>
   );
 
   return (
-    <div className="relative min-h-screen flex bg-[#07070B] text-white print:block print:bg-white print:text-black">
-      {/* Atmospheric top-right radial purple glow */}
+    <div className="relative min-h-screen flex bg-[var(--bg-base)] text-[var(--text-primary)] print:block print:bg-white print:text-black">
+      {/* Atmospheric top-right radial purple glow (subtle in light, luminous in dark) */}
       <div
         aria-hidden="true"
-        className="print:hidden pointer-events-none fixed -top-44 right-[-100px] h-[520px] w-[520px] rounded-full blur-[110px] z-0"
+        className="print:hidden pointer-events-none fixed -top-44 right-[-100px] h-[520px] w-[520px] rounded-full blur-[110px] z-0 opacity-35 dark:opacity-100"
         style={{
           background:
-            'radial-gradient(circle, rgba(124,92,255,0.32) 0%, rgba(124,92,255,0) 70%)',
+            'radial-gradient(circle, rgba(124,92,255,0.30) 0%, rgba(124,92,255,0) 70%)',
         }}
       />
 
-      {/* Desktop Sidebar */}
-      <aside className="print:hidden hidden lg:block w-[240px] shrink-0 sticky top-0 h-screen z-20">
-        {sidebarContent}
+      {/* Desktop Sidebar (collapsible 240px <-> 72px) */}
+      <aside
+        className={`print:hidden hidden lg:block shrink-0 sticky top-0 h-screen z-20 transition-[width] duration-200 ${
+          sidebarCollapsed ? 'w-[72px]' : 'w-[240px]'
+        }`}
+      >
+        {renderSidebarContent(sidebarCollapsed, false)}
       </aside>
 
       {/* Mobile Drawer Sidebar */}
       {sidebarOpen && (
         <div className="print:hidden fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setSidebarOpen(false)}
           />
           <aside className="relative z-10 w-[260px] max-w-[85vw] h-full">
@@ -306,19 +389,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Tutup menu"
-              className="absolute top-3.5 right-3.5 z-20 h-8 w-8 rounded-[10px] bg-white/[0.06] text-white/70 hover:text-white flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+              className="absolute top-3.5 right-3.5 z-20 h-8 w-8 rounded-[10px] bg-[var(--surface-3)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
             >
               <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
-            {sidebarContent}
+            {renderSidebarContent(false, true)}
           </aside>
         </div>
       )}
 
       {/* Main Canvas */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col bg-[#0A0A10]/85 print:bg-white">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col bg-[var(--bg-app)]/90 print:bg-white">
         {/* Topbar */}
-        <header className="print:hidden sticky top-0 z-30 h-16 border-b border-white/[0.06] bg-[#0A0A10]/75 backdrop-blur-md">
+        <header className="print:hidden sticky top-0 z-30 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-1)]/85 backdrop-blur-md">
           <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
             {/* Left: Mobile menu + User Switcher */}
             <div className="flex items-center gap-3 min-w-0">
@@ -326,21 +409,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Buka navigasi"
-                className="lg:hidden h-9 w-9 rounded-[10px] border border-white/[0.08] bg-white/[0.03] text-white/75 hover:text-white hover:bg-[#171722] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                className="lg:hidden h-9 w-9 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
                 <Menu className="w-4 h-4" strokeWidth={1.5} />
               </button>
 
               {user ? (
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="h-7 w-7 rounded-full bg-[#171722] border border-white/10 text-[11px] font-semibold text-[#B9A6F7] flex items-center justify-center shrink-0">
+                  <div className="h-8 w-8 rounded-full bg-[var(--surface-3)] border border-[var(--border-strong)] text-[11px] font-semibold text-[var(--accent-ink)] flex items-center justify-center shrink-0">
                     {getInitials(user.name)}
                   </div>
                   <div className="hidden sm:block min-w-0">
-                    <p className="text-[12px] font-medium text-white leading-tight truncate">
+                    <p className="text-[12px] font-medium text-[var(--text-primary)] leading-tight truncate">
                       {user.name}
                     </p>
-                    <p className="text-[10px] text-white/55 leading-tight truncate">
+                    <p className="text-[11px] text-[var(--text-muted)] leading-tight truncate">
                       {user.role.replace('_', ' ')} · {user.division}
                     </p>
                   </div>
@@ -349,13 +432,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="flex items-center gap-2">
                   <Link
                     href="/login"
-                    className="px-3 py-1.5 rounded-[10px] border border-white/[0.08] bg-white/[0.03] text-[12px] font-medium text-white/80 hover:text-white hover:border-white/[0.16] transition-colors"
+                    className="px-3 py-1.5 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-2)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                   >
                     Masuk
                   </Link>
                   <Link
                     href="/register"
-                    className="px-3 py-1.5 rounded-[10px] bg-[#B9A6F7] text-[#14102A] text-[12px] font-medium hover:brightness-105 transition"
+                    className="px-3 py-1.5 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] text-[12px] font-medium hover:brightness-105 transition"
                   >
                     Daftar
                   </Link>
@@ -363,11 +446,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               )}
             </div>
 
-            {/* Right: Search + Actions */}
-            <div className="flex items-center gap-2.5">
-              <div className="relative hidden md:block w-[220px]">
+            {/* Right: Search + Theme Toggler + Actions */}
+            <div className="flex items-center gap-2">
+              <div className="relative hidden md:block w-[210px] lg:w-[230px]">
                 <Search
-                  className="w-3.5 h-3.5 text-white/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
@@ -375,9 +458,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => handleSearchChange(e.target.value)}
-                  placeholder="Cari tugas..."
+                  placeholder="Cari tugas atau #T-1..."
                   aria-label="Cari tugas di papan Kanban"
-                  className="w-full h-9 pl-8 pr-3 rounded-[10px] border border-white/[0.06] bg-white/[0.03] text-[12px] text-white placeholder:text-white/45 hover:border-white/[0.12] focus:outline-none focus:border-[#B9A6F7] focus:ring-[3px] focus:ring-[#B9A6F7]/15 transition-colors"
+                  className="w-full h-9 pl-8 pr-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-[3px] focus:ring-[var(--accent-ring)] transition-colors"
                 />
               </div>
 
@@ -386,17 +469,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={handleRiskBellClick}
                 title="Filter tugas berisiko deadline"
                 aria-label="Filter tugas berisiko deadline"
-                className="h-9 w-9 rounded-[10px] border border-white/[0.06] bg-white/[0.03] text-white/70 hover:text-white hover:border-white/[0.14] hover:bg-[#171722] flex items-center justify-center transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                className="h-9 w-9 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-3)] flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
-                <Bell className="w-[17px] h-[17px]" strokeWidth={1.5} />
+                <Bell className="w-[17px] h-[17px]" strokeWidth={1.5} aria-hidden="true" />
               </button>
+
+              <AnimatedThemeToggler />
 
               <button
                 type="button"
                 onClick={() => setBotGuideOpen(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border border-white/[0.08] bg-white/[0.04] text-[12px] font-medium text-white hover:border-[#B9A6F7]/40 hover:bg-[#171722] shadow-[0_6px_20px_rgba(124,92,255,0.22)] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-2)] text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--surface-3)] shadow-[0_6px_18px_rgba(124,92,255,0.16)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#B9A6F7]" strokeWidth={1.5} />
+                <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" strokeWidth={1.5} aria-hidden="true" />
                 <span className="hidden sm:inline">Bot WA</span>
               </button>
 
@@ -406,9 +491,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   onClick={handleLogout}
                   title="Keluar"
                   aria-label="Keluar dari akun"
-                  className="h-9 px-2.5 rounded-[10px] border border-white/[0.06] bg-white/[0.03] text-white/65 hover:text-white hover:border-white/[0.14] hover:bg-[#171722] inline-flex items-center gap-1.5 text-[12px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                  className="h-9 px-2.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-3)] inline-flex items-center gap-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                 >
-                  <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                   <span className="hidden xl:inline">Keluar</span>
                 </button>
               )}
@@ -426,24 +511,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           role="dialog"
           aria-modal="true"
           aria-labelledby="bot-guide-title"
-          className="print:hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          className="print:hidden fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setBotGuideOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-[18px] bg-[#12121A] border border-white/[0.1] p-5 space-y-4"
+            className="w-full max-w-lg rounded-[18px] bg-[var(--surface-2)] border border-[var(--border-strong)] p-5 space-y-4 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <span className="h-8 w-8 rounded-full bg-[#7C5CFF]/20 border border-[#B9A6F7]/30 flex items-center justify-center">
-                  <Sparkles className="w-4 h-4 text-[#B9A6F7]" strokeWidth={1.5} />
+                <span className="h-8 w-8 rounded-full bg-[var(--accent-soft)] border border-[var(--accent-primary)]/30 flex items-center justify-center">
+                  <Sparkles className="w-4 h-4 text-[var(--accent-ink)]" strokeWidth={1.5} aria-hidden="true" />
                 </span>
                 <div>
-                  <h2 id="bot-guide-title" className="text-[15px] font-medium text-white">
+                  <h2 id="bot-guide-title" className="text-[15px] font-semibold text-[var(--text-primary)]">
                     Perintah WhatsApp Bot SprintTrack
                   </h2>
-                  <p className="text-[11px] text-white/55">
-                    Kirim langsung ke nomor Bot Abinara-1 untuk sinkronisasi instan.
+                  <p className="text-[11px] text-[var(--text-muted)]">
+                    Kirim via chat pribadi ke nomor Bot Abinara-1 untuk sinkronisasi instan.
                   </p>
                 </div>
               </div>
@@ -451,32 +536,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setBotGuideOpen(false)}
                 aria-label="Tutup panduan bot"
-                className="h-8 w-8 rounded-[10px] text-white/55 hover:text-white hover:bg-white/[0.06] flex items-center justify-center"
+                className="h-8 w-8 rounded-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)] flex items-center justify-center"
               >
                 <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto pr-1">
               {BOT_COMMANDS.map((item) => (
                 <div
                   key={item.cmd}
-                  className="flex items-center justify-between gap-2 rounded-[12px] border border-white/[0.06] bg-[#0E0E15] px-3 py-2.5"
+                  className="flex items-center justify-between gap-2 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--surface-1)] px-3 py-2.5"
                 >
                   <div className="min-w-0">
-                    <code className="text-[12px] font-medium text-[#B9A6F7] break-all">
+                    <code className="text-[12px] font-semibold text-[var(--accent-ink)] break-all">
                       {item.cmd}
                     </code>
-                    <p className="text-[11px] text-white/55 mt-0.5">{item.desc}</p>
+                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{item.desc}</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleCopyCommand(item.cmd)}
                     aria-label={`Salin perintah ${item.cmd}`}
-                    className="h-8 w-8 rounded-[8px] border border-white/[0.06] bg-white/[0.03] text-white/65 hover:text-white hover:bg-[#171722] flex items-center justify-center shrink-0 cursor-pointer"
+                    className="h-8 w-8 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)] flex items-center justify-center shrink-0"
                   >
                     {copiedCmd === item.cmd ? (
-                      <Check className="w-3.5 h-3.5 text-[#4ADE80]" strokeWidth={1.75} />
+                      <Check className="w-3.5 h-3.5 text-emerald-500" strokeWidth={1.75} />
                     ) : (
                       <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
                     )}

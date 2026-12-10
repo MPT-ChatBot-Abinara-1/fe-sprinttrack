@@ -5,7 +5,17 @@ import type { ActivityLog, Task, TaskStatus, UserRole } from '@/types/sprinttrac
 import { formatDeadline } from '@/lib/utils';
 import { fetcher } from '@/lib/api';
 import { getUser } from '@/lib/auth';
-import { X, Send, CheckCircle, AlertTriangle, AlertOctagon, Lock } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import {
+  X,
+  Send,
+  CheckCircle,
+  AlertTriangle,
+  AlertOctagon,
+  Lock,
+  Copy,
+  Check,
+} from 'lucide-react';
 
 interface TaskDetailModalProps {
   task: Task | null;
@@ -27,6 +37,10 @@ export function TaskDetailModal({
   onLogAdded,
   onReportBlocker,
 }: TaskDetailModalProps) {
+  const [freshTask, setFreshTask] = useState<Task | null>(null);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [copiedBotCmd, setCopiedBotCmd] = useState(false);
+
   const [logInput, setLogInput] = useState('');
   const [isSubmittingLog, setIsSubmittingLog] = useState(false);
   const [logError, setLogError] = useState('');
@@ -54,13 +68,50 @@ export function TaskDetailModal({
     setRevisionNote('');
     setIsRejecting(false);
     setErrorMessage('');
+    setCopiedBotCmd(false);
+    setFreshTask(null);
+
+    if (!task?.id) return;
+    let active = true;
+    setIsLoadingDetail(true);
+
+    fetcher<{ data?: Task }>(`/tasks/${encodeURIComponent(task.id)}`)
+      .then((res) => {
+        if (active && res?.data) {
+          setFreshTask(res.data);
+        }
+      })
+      .catch(() => {
+        // Fallback silently to prop task data
+      })
+      .finally(() => {
+        if (active) setIsLoadingDetail(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [task?.id]);
 
   if (!task) return null;
 
+  // Merge prop task (which gets instant live updates from parent) with fresh detail fetch
+  const displayTask: Task = freshTask
+    ? {
+        ...freshTask,
+        status: task.status,
+        reviewDecision: task.reviewDecision ?? freshTask.reviewDecision,
+        revisionNote: task.revisionNote ?? freshTask.revisionNote,
+        logs:
+          (task.logs?.length ?? 0) >= (freshTask.logs?.length ?? 0)
+            ? task.logs
+            : freshTask.logs,
+      }
+    : task;
+
   const currentUser: { id?: string; name?: string; role?: UserRole } | null = getUser();
   const isManager = currentUser?.role === 'STAFF_AHLI' || currentUser?.role === 'GM';
-  const isAssignee = Boolean(currentUser?.id && task.assigneeId === currentUser.id);
+  const isAssignee = Boolean(currentUser?.id && displayTask.assigneeId === currentUser.id);
   const canReview = isManager;
   const canChangeStatus = isManager || (currentUser?.role === 'STAFF' && isAssignee);
   const canAddLog = isManager || (currentUser?.role === 'STAFF' && isAssignee);
@@ -69,22 +120,43 @@ export function TaskDetailModal({
     ? ['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE']
     : ['TODO', 'IN_PROGRESS', 'REVIEW'];
 
+  const botQuickCommand =
+    typeof displayTask.code === 'number'
+      ? displayTask.status === 'TODO'
+        ? `update T-${displayTask.code} in_progress`
+        : displayTask.status === 'IN_PROGRESS'
+          ? `selesai #T-${displayTask.code}`
+          : `log T-${displayTask.code} Update progres pengerjaan`
+      : null;
+
+  const handleCopyBotCmd = async () => {
+    if (!botQuickCommand) return;
+    try {
+      await navigator.clipboard.writeText(botQuickCommand);
+      setCopiedBotCmd(true);
+      setTimeout(() => setCopiedBotCmd(false), 1500);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
+
   const handleUpdateStatus = async (status: TaskStatus) => {
-    if (!canChangeStatus || isUpdatingStatus || task.status === status) return;
+    if (!canChangeStatus || isUpdatingStatus || displayTask.status === status) return;
 
     setIsUpdatingStatus(true);
     setStatusError('');
 
     try {
       const response = await fetcher<{ data?: Task }>(
-        `/tasks/${encodeURIComponent(task.id)}/status`,
+        `/tasks/${encodeURIComponent(displayTask.id)}/status`,
         {
           method: 'PATCH',
           body: JSON.stringify({ status }),
         }
       );
 
-      onStatusChange?.(task.id, response?.data?.status ?? status, undefined, response?.data);
+      if (response?.data) setFreshTask(response.data);
+      onStatusChange?.(displayTask.id, response?.data?.status ?? status, undefined, response?.data);
     } catch (error) {
       setStatusError(
         error instanceof Error ? error.message : 'Gagal memperbarui status tugas.'
@@ -109,14 +181,18 @@ export function TaskDetailModal({
 
     try {
       const response = await fetcher<{ data?: ActivityLog }>(
-        `/tasks/${encodeURIComponent(task.id)}/logs`,
+        `/tasks/${encodeURIComponent(displayTask.id)}/logs`,
         {
           method: 'POST',
           body: JSON.stringify({ message: trimmed }),
         }
       );
       if (response?.data) {
-        onLogAdded?.(task.id, response.data);
+        const addedLog = response.data;
+        setFreshTask((prev) =>
+          prev ? { ...prev, logs: [addedLog, ...(prev.logs ?? [])] } : prev
+        );
+        onLogAdded?.(displayTask.id, addedLog);
       }
       setLogInput('');
     } catch (error) {
@@ -141,14 +217,14 @@ export function TaskDetailModal({
 
     try {
       const response = await fetcher<{ data?: Task }>(
-        `/tasks/${encodeURIComponent(task.id)}/review`,
+        `/tasks/${encodeURIComponent(displayTask.id)}/review`,
         {
           method: 'POST',
           body: JSON.stringify({ decision: 'APPROVED' }),
         }
       );
 
-      onStatusChange?.(task.id, 'DONE', undefined, response?.data);
+      onStatusChange?.(displayTask.id, 'DONE', undefined, response?.data);
       onClose();
     } catch (error) {
       setErrorMessage(
@@ -174,7 +250,7 @@ export function TaskDetailModal({
 
     try {
       const response = await fetcher<{ data?: Task }>(
-        `/tasks/${encodeURIComponent(task.id)}/review`,
+        `/tasks/${encodeURIComponent(displayTask.id)}/review`,
         {
           method: 'POST',
           body: JSON.stringify({
@@ -184,7 +260,7 @@ export function TaskDetailModal({
         }
       );
 
-      onStatusChange?.(task.id, 'IN_PROGRESS', trimmedNote, response?.data);
+      onStatusChange?.(displayTask.id, 'IN_PROGRESS', trimmedNote, response?.data);
       onClose();
     } catch (error) {
       setErrorMessage(
@@ -201,24 +277,31 @@ export function TaskDetailModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-detail-title"
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
       onClick={onClose}
     >
       <div
-        className="bg-[#12121A] border border-white/[0.1] rounded-[18px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden"
+        className="bg-[var(--surface-2)] border border-[var(--border-strong)] rounded-[18px] w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 p-5 border-b border-white/[0.06]">
+        <div className="flex items-start justify-between gap-3 p-5 border-b border-[var(--border-subtle)]">
           <div className="min-w-0">
-            <span className="text-[11px] font-medium uppercase tracking-wide px-2 py-0.5 rounded-[6px] bg-white/[0.05] border border-white/[0.08] text-white/70">
-              {task.division}
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {typeof displayTask.code === 'number' && (
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+                  #T-{displayTask.code}
+                </span>
+              )}
+              <span className="text-[11px] font-medium uppercase tracking-wide px-2 py-0.5 rounded-[6px] bg-[var(--surface-3)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                {displayTask.division}
+              </span>
+            </div>
             <h2
               id="task-detail-title"
-              className="text-[18px] font-medium text-white mt-2 leading-snug"
+              className="text-[18px] font-semibold text-[var(--text-primary)] mt-2 leading-snug"
             >
-              {task.title}
+              {displayTask.title}
             </h2>
           </div>
 
@@ -226,8 +309,8 @@ export function TaskDetailModal({
             {onReportBlocker && canAddLog && (
               <button
                 type="button"
-                onClick={() => onReportBlocker(task)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-medium border border-[#F0615E]/30 bg-[#F0615E]/15 text-[#FCA5A5] hover:bg-[#F0615E]/25 cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                onClick={() => onReportBlocker(displayTask)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12px] font-medium border border-red-500/30 bg-red-500/15 text-red-700 dark:text-[#FCA5A5] hover:bg-red-500/25 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
                 <AlertOctagon className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
                 Lapor Blocker
@@ -238,7 +321,7 @@ export function TaskDetailModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup detail tugas"
-              className="h-8 w-8 rounded-[10px] text-white/55 hover:text-white hover:bg-white/[0.06] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+              className="h-8 w-8 rounded-[10px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
             >
               <X className="w-4 h-4" strokeWidth={1.5} />
             </button>
@@ -246,36 +329,66 @@ export function TaskDetailModal({
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-5 overflow-y-auto flex-1 text-[13px] text-white/75">
-          <div className="grid grid-cols-2 gap-4 p-3.5 rounded-[12px] bg-[#0E0E15] border border-white/[0.06]">
+        <div className="p-5 space-y-5 overflow-y-auto flex-1 text-[13px] text-[var(--text-secondary)]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3.5 rounded-[12px] bg-[var(--surface-1)] border border-[var(--border-subtle)]">
             <div>
-              <p className="text-[11px] text-white/50">Penanggung Jawab</p>
-              <p className="font-medium text-white mt-0.5">
-                {task.assignee?.name || '-'}
+              <p className="text-[11px] text-[var(--text-muted)]">Penanggung Jawab</p>
+              <p className="font-medium text-[var(--text-primary)] mt-0.5">
+                {displayTask.assignee?.name || '-'}
               </p>
             </div>
             <div>
-              <p className="text-[11px] text-white/50">Deadline</p>
-              <p className="font-medium text-white mt-0.5">
-                {formatDeadline(task.deadline)}
+              <p className="text-[11px] text-[var(--text-muted)]">Deadline</p>
+              <p className="font-medium text-[var(--text-primary)] mt-0.5">
+                {formatDeadline(displayTask.deadline)}
               </p>
             </div>
+            {botQuickCommand && (
+              <div className="sm:col-span-2 pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] text-[var(--text-muted)]">Perintah cepat WhatsApp Bot</p>
+                  <code className="text-[12px] font-semibold text-[var(--accent-ink)] break-all">
+                    {botQuickCommand}
+                  </code>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyBotCmd}
+                  aria-label="Salin perintah WhatsApp Bot"
+                  className="h-8 px-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)] inline-flex items-center gap-1 shrink-0"
+                >
+                  {copiedBotCmd ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      Tersalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      Salin
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
           <div>
-            <h4 className="text-[12px] font-medium uppercase tracking-wide text-white/45 mb-1.5">
+            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-1.5">
               Deskripsi &amp; Spesifikasi Teknis
             </h4>
-            <p className="text-white/75 whitespace-pre-wrap leading-relaxed">
-              {task.description || 'Tidak ada deskripsi'}
+            <p className="text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">
+              {displayTask.description || 'Tidak ada deskripsi'}
             </p>
           </div>
 
           {/* Ubah Status (RBAC Enforced) */}
-          <div className="p-4 rounded-[14px] bg-[#0E0E15] border border-white/[0.06] space-y-2.5">
+          <div className="p-4 rounded-[14px] bg-[var(--surface-1)] border border-[var(--border-subtle)] space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <h4 className="text-[12px] font-medium text-white">Status Tugas</h4>
-              <span className="text-[11px] text-white/50">Saat ini: {task.status}</span>
+              <h4 className="text-[12px] font-semibold text-[var(--text-primary)]">Status Tugas</h4>
+              <span className="text-[11px] text-[var(--text-muted)]">
+                Saat ini: {displayTask.status}
+              </span>
             </div>
 
             {canChangeStatus ? (
@@ -283,24 +396,25 @@ export function TaskDetailModal({
                 <div className="flex flex-wrap gap-2">
                   {allowedStatuses.map((status) => {
                     const invalidJump =
-                      task.status === 'TODO' && (status === 'REVIEW' || status === 'DONE');
+                      displayTask.status === 'TODO' &&
+                      (status === 'REVIEW' || status === 'DONE');
                     return (
                       <button
                         key={status}
                         type="button"
-                        disabled={isUpdatingStatus || invalidJump || task.status === status}
+                        disabled={isUpdatingStatus || invalidJump || displayTask.status === status}
                         onClick={() => handleUpdateStatus(status)}
                         title={
                           invalidJump
                             ? 'Harus melalui IN_PROGRESS terlebih dahulu'
                             : undefined
                         }
-                        className={`px-3 py-1.5 rounded-[10px] text-[12px] font-medium border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] ${
-                          task.status === status
-                            ? 'bg-[#B9A6F7] text-[#14102A] border-[#B9A6F7] cursor-default'
+                        className={`px-3 py-1.5 rounded-[10px] text-[12px] font-medium border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] ${
+                          displayTask.status === status
+                            ? 'bg-[var(--accent-primary)] text-[var(--accent-primary-text)] border-[var(--accent-primary)]'
                             : invalidJump
-                              ? 'bg-white/[0.02] text-white/30 border-white/[0.05] cursor-not-allowed'
-                              : 'bg-white/[0.03] text-white/75 border-white/[0.08] hover:bg-[#171722] hover:text-white cursor-pointer disabled:opacity-50'
+                              ? 'bg-[var(--surface-2)] text-[var(--text-disabled)] border-[var(--border-subtle)] opacity-60'
+                              : 'bg-[var(--surface-2)] text-[var(--text-secondary)] border-[var(--border-strong)] hover:bg-[var(--surface-3)] hover:text-[var(--text-primary)] disabled:opacity-50'
                         }`}
                       >
                         {status}
@@ -309,14 +423,14 @@ export function TaskDetailModal({
                   })}
                 </div>
                 {!isManager && (
-                  <p className="text-[11px] text-white/50">
+                  <p className="text-[11px] text-[var(--text-muted)]">
                     Staff hanya dapat memperbarui tugas milik sendiri hingga tahap REVIEW. Persetujuan DONE dilakukan oleh Staff Ahli / GM.
                   </p>
                 )}
               </>
             ) : (
-              <div className="flex items-center gap-2 text-[12px] text-white/55">
-                <Lock className="w-3.5 h-3.5 text-white/45 shrink-0" strokeWidth={1.5} />
+              <div className="flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
+                <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} aria-hidden="true" />
                 <span>
                   Mode baca saja — hanya penanggung jawab tugas, Staff Ahli, atau GM yang dapat mengubah status tugas ini.
                 </span>
@@ -324,23 +438,23 @@ export function TaskDetailModal({
             )}
 
             {statusError && (
-              <p role="alert" className="text-[12px] text-[#FCA5A5]">
+              <p role="alert" className="text-[12px] text-red-600 dark:text-[#FCA5A5]">
                 {statusError}
               </p>
             )}
           </div>
 
           {/* Panel Review */}
-          {task.status === 'REVIEW' && (
-            <div className="p-4 rounded-[14px] bg-[#F59E42]/10 border border-[#F59E42]/25 space-y-3">
-              <h4 className="text-[13px] font-medium text-[#FCD34D] flex items-center gap-1.5">
-                <AlertTriangle className="w-4 h-4 text-[#F59E42]" strokeWidth={1.5} />
+          {displayTask.status === 'REVIEW' && (
+            <div className="p-4 rounded-[14px] bg-amber-500/10 border border-amber-500/25 space-y-3">
+              <h4 className="text-[13px] font-semibold text-amber-800 dark:text-[#FCD34D] flex items-center gap-1.5">
+                <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-[#F59E42]" strokeWidth={1.5} />
                 Tindakan Review
               </h4>
 
               {canReview ? (
                 <>
-                  <p className="text-[12px] text-white/70">
+                  <p className="text-[12px] text-[var(--text-secondary)]">
                     Periksa tugas sebelum memberikan keputusan review.
                   </p>
 
@@ -350,7 +464,7 @@ export function TaskDetailModal({
                         type="button"
                         onClick={handleApprove}
                         disabled={isReviewing}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-[12px] font-medium bg-[#34D058]/20 text-[#4ADE80] border border-[#34D058]/35 hover:bg-[#34D058]/30 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-[12px] font-medium bg-emerald-500/15 text-emerald-800 dark:text-[#4ADE80] border border-emerald-500/35 hover:bg-emerald-500/25 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                       >
                         <CheckCircle className="w-3.5 h-3.5" strokeWidth={1.5} />
                         Setujui Tugas (Approve)
@@ -360,7 +474,7 @@ export function TaskDetailModal({
                         type="button"
                         onClick={() => setIsRejecting(true)}
                         disabled={isReviewing}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-[12px] font-medium bg-[#F0615E]/15 text-[#FCA5A5] border border-[#F0615E]/35 hover:bg-[#F0615E]/25 disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-[12px] font-medium bg-red-500/15 text-red-700 dark:text-[#FCA5A5] border border-red-500/35 hover:bg-red-500/25 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                       >
                         <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.5} />
                         Tolak &amp; Minta Revisi
@@ -370,7 +484,7 @@ export function TaskDetailModal({
                     <div className="space-y-2.5">
                       <label
                         htmlFor="revision-note"
-                        className="block text-[12px] font-medium text-[#FCA5A5]"
+                        className="block text-[12px] font-medium text-red-700 dark:text-[#FCA5A5]"
                       >
                         Catatan Revisi Teknis (Wajib diisi)
                       </label>
@@ -382,10 +496,10 @@ export function TaskDetailModal({
                         placeholder="Jelaskan bagian yang harus diperbaiki..."
                         rows={3}
                         aria-describedby="revision-counter"
-                        className="w-full p-3 rounded-[10px] bg-[#0E0E15] border border-white/[0.1] text-[12px] text-white placeholder:text-white/45 focus:outline-none focus:border-[#B9A6F7] focus:ring-[3px] focus:ring-[#B9A6F7]/15"
+                        className="w-full p-3 rounded-[10px] bg-[var(--surface-1)] border border-[var(--border-strong)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-[3px] focus:ring-[var(--accent-ring)]"
                       />
 
-                      <p id="revision-counter" className="text-[11px] text-white/55">
+                      <p id="revision-counter" className="text-[11px] text-[var(--text-muted)]">
                         {revisionNote.trim().length}/10 karakter minimum
                       </p>
 
@@ -394,11 +508,11 @@ export function TaskDetailModal({
                           type="button"
                           onClick={handleReject}
                           disabled={isReviewing || revisionNote.trim().length < 10}
-                          className="px-3.5 py-2 rounded-[10px] bg-[#F0615E] text-[#14102A] text-[12px] font-semibold hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                          className="px-3.5 py-2 rounded-[10px] bg-[#DC2626] dark:bg-[#F0615E] text-white dark:text-[#14102A] text-[12px] font-semibold hover:brightness-110 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                         >
                           {isReviewing && decision === 'REJECTED'
                             ? 'Mengirim...'
-                            : 'Kirim Penolakan'}
+                            : 'Kirim Revisi'}
                         </button>
 
                         <button
@@ -409,93 +523,120 @@ export function TaskDetailModal({
                             setErrorMessage('');
                           }}
                           disabled={isReviewing}
-                          className="px-3.5 py-2 rounded-[10px] border border-white/[0.1] text-[12px] text-white/75 hover:bg-white/[0.04] cursor-pointer"
+                          className="px-3.5 py-2 rounded-[10px] border border-[var(--border-strong)] text-[12px] text-[var(--text-secondary)] hover:bg-[var(--surface-3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                         >
                           Batal
                         </button>
                       </div>
                     </div>
                   )}
-                </>
-              ) : currentUser?.role === 'STAFF' ? (
-                <p className="text-[12px] text-white/75">
-                  Tugas ini sedang menunggu peninjauan dari Staff Ahli
-                </p>
-              ) : (
-                <p className="text-[12px] text-white/75">
-                  Informasi review hanya tersedia untuk pengguna yang memiliki akses.
-                </p>
-              )}
 
-              {errorMessage && (
-                <p role="alert" className="text-[12px] text-[#FCA5A5]">
-                  {errorMessage}
+                  {errorMessage && (
+                    <p role="alert" className="text-[12px] text-red-700 dark:text-[#FCA5A5]">
+                      {errorMessage}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-[12px] text-[var(--text-secondary)]">
+                  Tugas ini sedang menunggu peninjauan dari Staff Ahli.
                 </p>
               )}
             </div>
           )}
 
-          {/* Log Aktivitas */}
-          <div className="space-y-3">
-            <h4 className="text-[12px] font-medium uppercase tracking-wide text-white/45">
-              Log Aktivitas
-            </h4>
+          {/* Riwayat Catatan Revisi */}
+          {displayTask.reviewDecision === 'REJECTED' && displayTask.revisionNote && (
+            <div className="p-3.5 rounded-[12px] bg-red-500/10 border border-red-500/25">
+              <h4 className="text-[11px] font-semibold uppercase tracking-wide text-red-700 dark:text-[#FCA5A5] mb-1">
+                Catatan Revisi Terakhir
+              </h4>
+              <p className="text-[12px] text-red-800 dark:text-[#FECACA]">
+                {displayTask.revisionNote}
+              </p>
+            </div>
+          )}
 
-            {canAddLog ? (
-              <form onSubmit={handleAddLog} className="flex gap-2">
+          {/* Activity Logs */}
+          <div>
+            <h4 className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)] mb-2.5">
+              Log Aktivitas (Web &amp; WhatsApp)
+            </h4>
+            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+              {isLoadingDetail && (!displayTask.logs || displayTask.logs.length === 0) ? (
+                <div role="status" aria-busy="true" className="space-y-2">
+                  <span className="sr-only">Memuat log aktivitas...</span>
+                  {[0, 1, 2].map((i) => (
+                    <div
+                      key={i}
+                      className="p-3 rounded-[10px] bg-[var(--surface-1)] border border-[var(--border-subtle)] space-y-2"
+                    >
+                      <div className="flex justify-between">
+                        <Skeleton className="h-3 w-24" />
+                        <Skeleton className="h-3 w-20" />
+                      </div>
+                      <Skeleton className="h-3.5 w-4/5" />
+                    </div>
+                  ))}
+                </div>
+              ) : displayTask.logs && displayTask.logs.length > 0 ? (
+                displayTask.logs.map((log) => (
+                  <div
+                    key={log.id}
+                    className="p-3 rounded-[10px] bg-[var(--surface-1)] border border-[var(--border-subtle)] text-[12px]"
+                  >
+                    <div className="flex justify-between items-center text-[11px] text-[var(--text-muted)] mb-1">
+                      <span className="font-medium text-[var(--text-primary)]">
+                        {log.user?.name || 'Sistem'}
+                      </span>
+                      <span>{new Date(log.createdAt).toLocaleString('id-ID')}</span>
+                    </div>
+                    <p className="text-[var(--text-secondary)]">{log.message}</p>
+                  </div>
+                ))
+              ) : (
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  Belum ada log aktivitas tercatat.
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Add Log Footer (RBAC Enforced) */}
+        <div className="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-1)]">
+          {canAddLog ? (
+            <form onSubmit={handleAddLog} className="space-y-2">
+              <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Catat progres pengerjaan hari ini..."
                   value={logInput}
                   onChange={(e) => setLogInput(e.target.value)}
-                  disabled={isSubmittingLog}
-                  className="flex-1 h-9 px-3 rounded-[10px] bg-[#0E0E15] border border-white/[0.08] text-[12px] text-white placeholder:text-white/45 focus:outline-none focus:border-[#B9A6F7] focus:ring-[3px] focus:ring-[#B9A6F7]/15"
+                  placeholder="Tambah log pengerjaan (minimal 3 karakter)..."
+                  aria-label="Tambah log pengerjaan"
+                  className="flex-1 h-9 px-3 rounded-[10px] bg-[var(--surface-2)] border border-[var(--border-strong)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-[3px] focus:ring-[var(--accent-ring)]"
                 />
-
                 <button
                   type="submit"
-                  disabled={isSubmittingLog || !logInput.trim()}
-                  className="h-9 px-3.5 rounded-[10px] bg-[#B9A6F7] text-[#14102A] text-[12px] font-medium hover:brightness-105 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7]"
+                  disabled={isSubmittingLog || logInput.trim().length < 3}
+                  className="inline-flex items-center gap-1.5 h-9 px-4 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] text-[12px] font-semibold hover:brightness-105 disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
                 >
-                  <Send className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  {isSubmittingLog ? 'Menyimpan...' : 'Kirim'}
+                  <Send className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  {isSubmittingLog ? 'Mengirim...' : 'Kirim'}
                 </button>
-              </form>
-            ) : (
-              <p className="text-[12px] text-white/50">
-                Hanya penanggung jawab tugas, Staff Ahli, atau GM yang dapat menambahkan log aktivitas.
-              </p>
-            )}
-
-            {logError && (
-              <p role="alert" className="text-[12px] text-[#FCA5A5]">
-                {logError}
-              </p>
-            )}
-
-            {task.logs && task.logs.length > 0 && (
-              <ul className="space-y-2">
-                {task.logs.map((entry) => {
-                  const isBlockerLog = /\[BLOCKER\]/i.test(entry.message);
-                  return (
-                    <li
-                      key={entry.id}
-                      className={`text-[12px] rounded-[10px] px-3 py-2 border ${
-                        isBlockerLog
-                          ? 'bg-[#F0615E]/10 border-[#F0615E]/30 text-[#FCA5A5]'
-                          : 'bg-[#0E0E15] border-white/[0.06] text-white/75'
-                      }`}
-                    >
-                      <p className="font-medium break-words">{entry.message}</p>
-                      <p className="text-[11px] text-white/45 mt-0.5">
-                        {new Date(entry.createdAt).toLocaleString('id-ID')}
-                      </p>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+              </div>
+              {logError && (
+                <p role="alert" className="text-[11px] text-red-600 dark:text-[#FCA5A5]">
+                  {logError}
+                </p>
+              )}
+            </form>
+          ) : (
+            <p className="text-[11px] text-[var(--text-muted)] flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
+              Hanya penanggung jawab tugas, Staff Ahli, atau GM yang dapat menambahkan log aktivitas.
+            </p>
+          )}
         </div>
       </div>
     </div>
