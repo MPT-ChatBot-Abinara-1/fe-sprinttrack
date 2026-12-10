@@ -50,12 +50,12 @@ const config: Config = {
       keyframes: {
         meteor: {
           '0%': {
-            transform: 'rotate(var(--meteor-angle, 215deg)) translateX(0)',
+            transform: 'rotate(var(--angle, 215deg)) translateX(0)',
             opacity: '1',
           },
           '70%': { opacity: '1' },
           '100%': {
-            transform: 'rotate(var(--meteor-angle, 215deg)) translateX(-950px)',
+            transform: 'rotate(var(--angle, 215deg)) translateX(-800px)',
             opacity: '0',
           },
         },
