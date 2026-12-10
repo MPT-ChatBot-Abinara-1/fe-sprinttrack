@@ -1,3 +1,4 @@
+
 export type UserRole = 'GM' | 'STAFF_AHLI' | 'STAFF';
 
 export type Division = 'MEKANIK' | 'ELEKTRIK' | 'PEMROGRAMAN';
@@ -36,6 +37,8 @@ export interface Task {
   assigneeId: string;
   assignee?: User;
   logs?: ActivityLog[];
+  reviewDecision?: 'APPROVED' | 'REJECTED';
+  revisionNote?: string;
   createdAt: string;
   updatedAt: string;
 }
