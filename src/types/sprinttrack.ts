@@ -27,6 +27,7 @@ export interface ActivityLog {
 
 export interface Task {
   id: string;
+  code?: number;
   storyId?: string;
   title: string;
   description?: string;

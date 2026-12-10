@@ -60,41 +60,44 @@ export default function CountdownTimer({
   return (
     <div className="bg-white rounded-xl border border-gray-200 p-5">
       <div className="flex items-center gap-2 mb-4">
-        <Clock className="text-blue-600" size={24} />
+        <Clock className="text-blue-700" size={22} aria-hidden="true" />
         <h2 className="font-semibold text-gray-900">
           Competition Countdown
         </h2>
       </div>
 
       {!targetDate ? (
-        <p className="text-sm text-orange-600">
+        <p className="text-sm text-amber-900">
           Tanggal kompetisi belum ditentukan.
         </p>
-      ) : isNaN(new Date(targetDate).getTime()) ? (
-        <p className="text-sm text-red-600">
+      ) : Number.isNaN(new Date(targetDate).getTime()) ? (
+        <p className="text-sm text-red-700">
           Tanggal kompetisi tidak valid.
         </p>
       ) : isFinished ? (
-        <p className="text-sm font-semibold text-green-600">
+        <p className="text-sm font-semibold text-emerald-800">
           Kompetisi telah dimulai!
         </p>
       ) : !timeLeft ? (
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-gray-600">
           Menghitung mundur...
         </p>
       ) : (
-        <div className="grid grid-cols-4 gap-2 text-center">
+        <div className="grid grid-cols-4 gap-2 text-center" aria-live="off">
           {[
             { label: 'Hari', value: timeLeft.days },
             { label: 'Jam', value: timeLeft.hours },
             { label: 'Menit', value: timeLeft.minutes },
             { label: 'Detik', value: timeLeft.seconds },
           ].map((item) => (
-            <div key={item.label} className="bg-blue-50 rounded-lg p-3">
-              <p className="text-xl font-bold text-blue-700">
+            <div
+              key={item.label}
+              className="bg-blue-50 border border-blue-100 rounded-lg p-3"
+            >
+              <p className="text-xl font-bold text-blue-800 tabular-nums">
                 {String(item.value).padStart(2, '0')}
               </p>
-              <p className="text-xs text-gray-500">{item.label}</p>
+              <p className="text-xs font-medium text-gray-700">{item.label}</p>
             </div>
           ))}
         </div>
