@@ -1,6 +1,19 @@
 import type { Metadata } from 'next';
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
-import { Navbar } from '@/components/navbar';
+import { AppShell } from '@/components/app-shell';
+
+const inter = Inter({
+  subsets: ['latin'],
+  variable: '--font-inter',
+  display: 'swap',
+});
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  variable: '--font-jakarta',
+  display: 'swap',
+});
 
 export const metadata: Metadata = {
   title: 'SprintTrack Abinara-1',
@@ -13,10 +26,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id">
-      <body className="min-h-screen flex flex-col bg-gray-50">
-        <Navbar />
-        <main className="flex-1">{children}</main>
+    <html lang="id" className={`${inter.variable} ${plusJakartaSans.variable} dark`}>
+      <body className="min-h-screen bg-[#07070B] text-white font-sans antialiased">
+        <AppShell>{children}</AppShell>
       </body>
     </html>
   );

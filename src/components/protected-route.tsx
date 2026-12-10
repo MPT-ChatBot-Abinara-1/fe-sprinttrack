@@ -31,8 +31,8 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
 
   if (isChecking) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p className="text-gray-500">Memeriksa autentikasi...</p>
+      <div className="flex min-h-[70vh] items-center justify-center">
+        <p className="text-[13px] text-white/55">Memeriksa autentikasi...</p>
       </div>
     );
   }
