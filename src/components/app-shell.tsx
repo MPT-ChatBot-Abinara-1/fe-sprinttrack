@@ -310,50 +310,81 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </div>
 
-      {/* Bottom Promo / WhatsApp Bot Card */}
-      {collapsed ? (
-        <button
-          type="button"
-          onClick={() => setBotGuideOpen(true)}
-          title="Lihat Perintah Bot WhatsApp"
-          aria-label="Lihat Perintah Bot WhatsApp"
-          className="mt-4 mx-auto h-10 w-10 rounded-[12px] border border-[var(--border-strong)] bg-[var(--accent-soft)] text-[var(--accent-ink)] hover:brightness-110 flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-        >
-          <Sparkles className="w-4 h-4" strokeWidth={1.6} aria-hidden="true" />
-        </button>
-      ) : (
-        <div
-          className="relative overflow-hidden rounded-[18px] border border-white/[0.1] p-4 text-center mt-4"
-          style={{
-            background: 'linear-gradient(160deg, #3B2F6B 0%, #1A1530 100%)',
-          }}
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-10 left-1/2 -translate-x-1/2 h-28 w-44 rounded-full blur-2xl"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(124,92,255,0.45) 0%, rgba(124,92,255,0) 75%)',
-            }}
-          />
-          <div className="relative z-10 flex flex-col items-center">
-            <div className="h-8 w-8 rounded-full bg-white/10 border border-white/15 flex items-center justify-center mb-2.5">
-              <Sparkles className="w-4 h-4 text-[#B9A6F7]" strokeWidth={1.5} aria-hidden="true" />
+      {/* Bottom-left Account & Logout Panel */}
+      <div className="mt-4 pt-3 border-t border-[var(--border-subtle)]">
+        {user ? (
+          collapsed ? (
+            <div className="flex flex-col items-center gap-2">
+              <div
+                title={`${user.name} (${user.role.replace('_', ' ')} · ${user.division})`}
+                aria-label={`${user.name}, ${user.role.replace('_', ' ')} divisi ${user.division}`}
+                className="h-9 w-9 rounded-full bg-[var(--surface-3)] border border-[var(--border-strong)] text-[11px] font-semibold text-[var(--accent-ink)] flex items-center justify-center shrink-0"
+              >
+                {getInitials(user.name)}
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Keluar"
+                aria-label="Keluar dari akun"
+                className="h-9 w-9 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-[#FCA5A5] hover:border-red-500/30 hover:bg-red-500/10 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              >
+                <LogOut className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />
+              </button>
             </div>
-            <p className="text-[14px] font-medium text-white">Bot WhatsApp</p>
-            <p className="text-[11px] text-white/70 leading-[1.45] mt-1">
-              Update status &amp; log progres langsung lewat chat WhatsApp.
-            </p>
-            <button
-              type="button"
-              onClick={() => setBotGuideOpen(true)}
-              className="mt-3 text-[12px] font-medium text-[#D2C4FF] hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B9A6F7] rounded px-2 py-1"
+          ) : (
+            <div className="rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-3 space-y-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="h-9 w-9 rounded-full bg-[var(--surface-3)] border border-[var(--border-strong)] text-[12px] font-semibold text-[var(--accent-ink)] flex items-center justify-center shrink-0">
+                  {getInitials(user.name)}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-[var(--text-primary)] leading-tight truncate">
+                    {user.name}
+                  </p>
+                  <p className="text-[11px] text-[var(--text-muted)] leading-tight truncate mt-0.5">
+                    {user.role.replace('_', ' ')} · {user.division}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Keluar dari akun"
+                className="w-full h-9 px-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-1)] text-[var(--text-secondary)] hover:text-red-600 dark:hover:text-[#FCA5A5] hover:border-red-500/30 hover:bg-red-500/10 inline-flex items-center justify-center gap-2 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+              >
+                <LogOut className="w-3.5 h-3.5" strokeWidth={1.6} aria-hidden="true" />
+                <span>Keluar</span>
+              </button>
+            </div>
+          )
+        ) : collapsed ? (
+          <Link
+            href="/login"
+            title="Masuk"
+            aria-label="Masuk"
+            className="mx-auto h-9 w-9 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] text-[11px] font-semibold flex items-center justify-center"
+          >
+            In
+          </Link>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Link
+              href="/login"
+              className="flex-1 h-9 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-2)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center justify-center transition-colors"
             >
-              Lihat Perintah Bot
-            </button>
+              Masuk
+            </Link>
+            <Link
+              href="/register"
+              className="flex-1 h-9 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] text-[12px] font-medium inline-flex items-center justify-center hover:brightness-105 transition"
+            >
+              Daftar
+            </Link>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 
@@ -409,52 +440,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* Topbar */}
         <header className="print:hidden sticky top-0 z-30 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-1)]/85 backdrop-blur-md">
           <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">
-            {/* Left: Mobile menu + User Switcher */}
-            <div className="flex items-center gap-3 min-w-0">
+            {/* Left: Mobile menu + Search */}
+            <div className="flex items-center gap-3 min-w-0 flex-1 max-w-sm">
               <button
                 type="button"
                 onClick={() => setSidebarOpen(true)}
                 aria-label="Buka navigasi"
-                className="lg:hidden h-9 w-9 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                className="lg:hidden h-9 w-9 shrink-0 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-3)] flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
               >
                 <Menu className="w-4 h-4" strokeWidth={1.5} />
               </button>
 
-              {user ? (
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="h-8 w-8 rounded-full bg-[var(--surface-3)] border border-[var(--border-strong)] text-[11px] font-semibold text-[var(--accent-ink)] flex items-center justify-center shrink-0">
-                    {getInitials(user.name)}
-                  </div>
-                  <div className="hidden sm:block min-w-0">
-                    <p className="text-[12px] font-medium text-[var(--text-primary)] leading-tight truncate">
-                      {user.name}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)] leading-tight truncate">
-                      {user.role.replace('_', ' ')} · {user.division}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2">
-                  <Link
-                    href="/login"
-                    className="px-3 py-1.5 rounded-[10px] border border-[var(--border-strong)] bg-[var(--surface-2)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-                  >
-                    Masuk
-                  </Link>
-                  <Link
-                    href="/register"
-                    className="px-3 py-1.5 rounded-[10px] bg-[var(--accent-primary)] text-[var(--accent-primary-text)] text-[12px] font-medium hover:brightness-105 transition"
-                  >
-                    Daftar
-                  </Link>
-                </div>
-              )}
-            </div>
-
-            {/* Right: Search + Theme Toggler + Actions */}
-            <div className="flex items-center gap-2">
-              <div className="relative hidden md:block w-[210px] lg:w-[230px]">
+              <div className="relative w-full max-w-[260px]">
                 <Search
                   className="w-3.5 h-3.5 text-[var(--text-muted)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
                   strokeWidth={1.5}
@@ -469,7 +466,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   className="w-full h-9 pl-8 pr-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[12px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-[3px] focus:ring-[var(--accent-ring)] transition-colors"
                 />
               </div>
+            </div>
 
+            {/* Right: Risk Bell + Theme Toggler + Bot WA */}
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
                 onClick={handleRiskBellClick}
@@ -490,19 +490,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Sparkles className="w-3.5 h-3.5 text-[var(--accent-ink)]" strokeWidth={1.5} aria-hidden="true" />
                 <span className="hidden sm:inline">Bot WA</span>
               </button>
-
-              {user && (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  title="Keluar"
-                  aria-label="Keluar dari akun"
-                  className="h-9 px-2.5 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--surface-3)] inline-flex items-center gap-1.5 text-[12px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
-                >
-                  <LogOut className="w-3.5 h-3.5" strokeWidth={1.5} aria-hidden="true" />
-                  <span className="hidden xl:inline">Keluar</span>
-                </button>
-              )}
             </div>
           </div>
         </header>
