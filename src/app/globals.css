@@ -37,6 +37,13 @@
 
   --skeleton-bg: rgba(15, 23, 42, 0.08);
 
+  /* MagicCard & Meteors theme-synced tokens (Light) */
+  --color-background: #FFFFFF;
+  --color-border: rgba(15, 23, 42, 0.16);
+  --meteor-head: #6D4AFF;
+  --meteor-tail: rgba(109, 74, 255, 0.52);
+  --meteor-glow: rgba(109, 74, 255, 0.35);
+
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -80,6 +87,13 @@
 
   --skeleton-bg: rgba(255, 255, 255, 0.08);
 
+  /* MagicCard & Meteors theme-synced tokens (Dark) */
+  --color-background: #12121A;
+  --color-border: rgba(255, 255, 255, 0.12);
+  --meteor-head: #EDE7FF;
+  --meteor-tail: rgba(185, 166, 247, 0.72);
+  --meteor-glow: rgba(185, 166, 247, 0.55);
+
   color-scheme: dark;
 }
 
@@ -112,6 +126,37 @@
 ::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+}
+
+/* Theme-synced Meteors animation */
+@keyframes meteor-fall {
+  0% {
+    transform: rotate(var(--meteor-angle, 215deg)) translateX(0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: rotate(var(--meteor-angle, 215deg)) translateX(-950px);
+    opacity: 0;
+  }
+}
+
+.meteor-streak {
+  background-color: var(--meteor-head);
+  box-shadow: 0 0 6px 1px var(--meteor-glow);
+  animation-name: meteor-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-fill-mode: both;
+}
+
+.meteor-tail {
+  background: linear-gradient(90deg, var(--meteor-tail) 0%, transparent 100%);
 }
 
 /* Task card surface */

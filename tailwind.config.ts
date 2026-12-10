@@ -34,8 +34,9 @@ const config: Config = {
           medium: '#F2C94C',
           low: '#4ADE80',
         },
-        background: 'var(--bg-base)',
+        background: 'var(--color-background)',
         foreground: 'var(--text-primary)',
+        border: 'var(--color-border)',
       },
       borderRadius: {
         sm: '6px',
@@ -49,12 +50,12 @@ const config: Config = {
       keyframes: {
         meteor: {
           '0%': {
-            transform: 'rotate(var(--meteor-angle, -215deg)) translateX(0)',
+            transform: 'rotate(var(--meteor-angle, 215deg)) translateX(0)',
             opacity: '1',
           },
           '70%': { opacity: '1' },
           '100%': {
-            transform: 'rotate(var(--meteor-angle, -215deg)) translateX(-520px)',
+            transform: 'rotate(var(--meteor-angle, 215deg)) translateX(-950px)',
             opacity: '0',
           },
         },

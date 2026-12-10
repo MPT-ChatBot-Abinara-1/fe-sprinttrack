@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
@@ -19,11 +19,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MagicCard } from '@/registry/magicui/magic-card';
-import { Meteors } from '@/registry/magicui/meteors';
 
 export default function RegisterPage() {
   const router = useRouter();
   const { resolvedTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -35,6 +35,12 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const isDark = mounted ? resolvedTheme === 'dark' : true;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,12 +69,12 @@ export default function RegisterPage() {
     'w-full h-10 px-3 rounded-[10px] bg-[var(--surface-1)] border border-[var(--border-strong)] text-[13px] text-[var(--text-primary)] hover:border-[var(--border-hover)] focus:outline-none focus:border-[var(--accent-primary)] focus:ring-[3px] focus:ring-[var(--accent-ring)] transition-colors';
 
   return (
-    <div className="relative min-h-[calc(100vh-4rem)] w-full flex items-center justify-center p-4 py-8 overflow-hidden">
-      <Meteors number={30} />
-
-      <Card className="relative z-10 w-full max-w-md border-none bg-transparent p-0 shadow-none">
+    <div className="relative min-h-[calc(100vh-4rem)] w-full flex items-center justify-center p-4 py-8">
+      <Card className="w-full max-w-md rounded-[18px] border-none bg-transparent p-0 shadow-none">
         <MagicCard
-          gradientColor={resolvedTheme === 'dark' ? '#262626' : '#D9D9D955'}
+          gradientColor={isDark ? '#262626' : '#D9D9D955'}
+          gradientFrom="#9E7AFF"
+          gradientTo="#FE8BBB"
           className="p-0"
         >
           <CardHeader className="border-b border-[var(--border-subtle)] p-6">

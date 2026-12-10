@@ -21,6 +21,7 @@ import {
 import { AUTH_EVENT, clearSession, getUser } from '@/lib/auth';
 import type { User } from '@/types/sprinttrack';
 import { AnimatedThemeToggler } from '@/registry/magicui/animated-theme-toggler';
+import { Meteors } from '@/registry/magicui/meteors';
 
 export const SEARCH_EVENT = 'sprinttrack:search';
 export const TOGGLE_RISKY_EVENT = 'sprinttrack:toggle-risky';
@@ -358,6 +359,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative min-h-screen flex bg-[var(--bg-base)] text-[var(--text-primary)] print:block print:bg-white print:text-black">
+      {/* Theme-synced Meteors background on post-login pages */}
+      <div className="print:hidden pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <Meteors number={30} />
+      </div>
+
       {/* Atmospheric top-right radial purple glow (subtle in light, luminous in dark) */}
       <div
         aria-hidden="true"
@@ -398,8 +404,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Main Canvas */}
-      <div className="relative z-10 flex-1 min-w-0 flex flex-col bg-[var(--bg-app)]/90 print:bg-white">
+      {/* Main Canvas (transparent so post-login Meteors glide smoothly behind content) */}
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col bg-transparent print:bg-white">
         {/* Topbar */}
         <header className="print:hidden sticky top-0 z-30 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-1)]/85 backdrop-blur-md">
           <div className="h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3">

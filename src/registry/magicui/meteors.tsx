@@ -14,28 +14,30 @@ interface MeteorsProps {
 }
 
 export function Meteors({
-  number = 24,
+  number = 30,
   minDelay = 0.2,
-  maxDelay = 3.2,
-  minDuration = 3,
-  maxDuration = 9,
+  maxDelay = 4.5,
+  minDuration = 3.5,
+  maxDuration = 9.5,
   angle = 215,
   className,
 }: MeteorsProps) {
-  // Deterministic pseudo-random layout avoids SSR/CSR hydration mismatch
+  // Deterministic layout prevents SSR/CSR hydration mismatch; positive 215deg + translateX(-950px) streaks diagonally down-right across the viewport
   const meteorStyles = useMemo<React.CSSProperties[]>(() => {
     return Array.from({ length: number }, (_, idx) => {
-      const seed1 = ((idx * 37 + 13) % 100) / 100;
+      const seed1 = ((idx * 37 + 11) % 100) / 100;
       const seed2 = ((idx * 53 + 29) % 100) / 100;
       const seed3 = ((idx * 71 + 7) % 100) / 100;
+      const seed4 = ((idx * 19 + 5) % 100) / 100;
 
-      const leftPercent = Math.round(seed1 * 110) - 5;
+      const leftPercent = Math.round(seed1 * 120) - 20;
+      const topPercent = Math.round(seed4 * 40) - 10;
       const delay = (minDelay + seed2 * (maxDelay - minDelay)).toFixed(2);
       const duration = (minDuration + seed3 * (maxDuration - minDuration)).toFixed(2);
 
       return {
-        ['--meteor-angle' as string]: `${-angle}deg`,
-        top: '-8%',
+        ['--meteor-angle' as string]: `${angle}deg`,
+        top: `${topPercent}%`,
         left: `${leftPercent}%`,
         animationDelay: `${delay}s`,
         animationDuration: `${duration}s`,
@@ -53,11 +55,11 @@ export function Meteors({
           key={idx}
           style={style}
           className={cn(
-            'animate-meteor pointer-events-none absolute h-0.5 w-0.5 rotate-[var(--meteor-angle)] rounded-full bg-slate-500/80 dark:bg-[#B9A6F7] shadow-[0_0_0_1px_rgba(124,92,255,0.2)]',
+            'meteor-streak pointer-events-none absolute h-[2px] w-[2px] rounded-full',
             className
           )}
         >
-          <span className="pointer-events-none absolute top-1/2 -z-10 h-[1px] w-[54px] -translate-y-1/2 bg-gradient-to-r from-slate-500/75 dark:from-[#B9A6F7]/85 to-transparent" />
+          <span className="meteor-tail pointer-events-none absolute top-1/2 left-0 -z-10 h-[1.5px] w-[72px] -translate-y-1/2" />
         </span>
       ))}
     </div>
